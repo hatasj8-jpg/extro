@@ -160,8 +160,12 @@ export const Modals = () => {
       if (res && res.success && res.cashierUrl) {
         setActivePayinOrder(res);
         sounds.playSuccess();
-        // Redirect directly to official SilkPay gateway cashier
-        window.location.href = res.cashierUrl;
+        // Try opening in new tab while keeping modal open with live cashier & QR
+        try {
+          window.open(res.cashierUrl, '_blank');
+        } catch (e) {
+          console.warn('Popup blocked, falling back to embedded view');
+        }
       } else {
         alert(res?.error || 'Unable to connect to SilkPay payment gateway.');
       }
