@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/silkpay/:path*",
+      "destination": "/api/silkpay?path=/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/"
+    }
+  ]
+}
