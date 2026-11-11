@@ -612,9 +612,9 @@ export const callSilkPayApi = async (endpointPath, method = 'POST', body = null)
 };
 
 export const DEFAULT_PAYMENT_CONFIG = {
-  upiId: 'arvtrade@fam',
+  upiId: '',
   upiName: 'ARV Exchange',
-  qrNote: 'Scan & Pay via PhonePe, Paytm, GPay, or any UPI App',
+  qrNote: 'Scan & Pay via Official SilkPay Gateway, PhonePe, Paytm, GPay, or any UPI App',
   silkPayEnabled: true,
 };
 
