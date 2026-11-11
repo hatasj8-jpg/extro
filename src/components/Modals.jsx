@@ -38,6 +38,7 @@ export const Modals = () => {
     setBankInfo,
     user,
     isDemoMode,
+    paymentConfig,
   } = useApp();
 
   // Deposit Form State (Minimum ₹700, SilkPay Collections / QR Gateway)
@@ -153,6 +154,9 @@ export const Modals = () => {
     sounds.playClick();
     setPayinLoading(true);
 
+    const activeUpiId = paymentConfig?.upiId || 'arvtrade@fam';
+    const activeUpiName = paymentConfig?.upiName || 'ARV Exchange';
+
     try {
       const res = await initiatePayinOrder(amt);
       setPayinLoading(false);
@@ -160,18 +164,34 @@ export const Modals = () => {
       if (res && res.success && res.cashierUrl) {
         setActivePayinOrder(res);
         sounds.playSuccess();
-        // Try opening in new tab while keeping modal open with live cashier & QR
         try {
           window.open(res.cashierUrl, '_blank');
         } catch (e) {
           console.warn('Popup blocked, falling back to embedded view');
         }
       } else {
-        alert(res?.error || 'Unable to connect to SilkPay payment gateway.');
+        // Fallback to Instant Dynamic UPI QR mode without error popup
+        const fallbackOrder = {
+          merchantOrderNo: 'ORD-' + Date.now(),
+          amount: amt,
+          upiId: activeUpiId,
+          upiName: activeUpiName,
+          isFallbackUpi: true,
+        };
+        setActivePayinOrder(fallbackOrder);
+        sounds.playSuccess();
       }
     } catch (err) {
       setPayinLoading(false);
-      alert('Gateway connection error. You can submit your 12-digit UPI UTR below.');
+      const fallbackOrder = {
+        merchantOrderNo: 'ORD-' + Date.now(),
+        amount: amt,
+        upiId: activeUpiId,
+        upiName: activeUpiName,
+        isFallbackUpi: true,
+      };
+      setActivePayinOrder(fallbackOrder);
+      sounds.playSuccess();
     }
   };
   const handleStartBladePayin = handleStartSilkPayin;
@@ -412,6 +432,67 @@ export const Modals = () => {
                       className="w-full h-[360px] border-0 block bg-white"
                       allow="payment *; clipboard-read; clipboard-write; ambient-light-sensor;"
                     />
+                  </div>
+                )}
+
+                {/* Instant Dynamic QR Code & 1-Click UPI Apps View (Fallback Mode) */}
+                {!activePayinOrder.cashierUrl && (
+                  <div className="space-y-3">
+                    {/* Dynamic QR Code Card */}
+                    <div className="p-4 rounded-2xl bg-white text-black flex flex-col items-center justify-center shadow-xl">
+                      <div className="text-xs font-bold text-slate-800 mb-1">Scan QR Code with Any UPI App</div>
+                      <div className="p-2 bg-white rounded-xl border-2 border-slate-200">
+                        <img
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+                            `upi://pay?pa=${activePayinOrder.upiId || 'arvtrade@fam'}&pn=${encodeURIComponent(activePayinOrder.upiName || 'ARV Exchange')}&am=${activePayinOrder.amount || depositAmount}&cu=INR&tn=${encodeURIComponent('Recharge ' + activePayinOrder.merchantOrderNo)}`
+                          )}`}
+                          alt="UPI QR Code"
+                          className="w-48 h-48 block mx-auto rounded-lg"
+                        />
+                      </div>
+                      <div className="text-[11px] font-bold text-slate-600 mt-2 flex items-center gap-1">
+                        <Sparkles size={13} className="text-amber-500" />
+                        <span>Amount to Pay: ₹{Number(activePayinOrder.amount || depositAmount).toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {/* UPI ID Copy Box */}
+                    <div className="p-3 rounded-2xl bg-[#161d2d] border border-slate-700/60 flex items-center justify-between">
+                      <div>
+                        <div className="text-[10px] text-slate-400 font-medium">Merchant UPI ID</div>
+                        <div className="text-xs font-mono font-bold text-cyan-300">{activePayinOrder.upiId || 'arvtrade@fam'}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(activePayinOrder.upiId || 'arvtrade@fam', 'upi')}
+                        className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 text-xs font-bold flex items-center gap-1 transition-all"
+                      >
+                        {copiedUpi ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                        <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+
+                    {/* 1-Click UPI App Launch Buttons */}
+                    <div className="grid grid-cols-3 gap-2">
+                      <a
+                        href={`phonepe://pay?pa=${activePayinOrder.upiId || 'arvtrade@fam'}&pn=${encodeURIComponent(activePayinOrder.upiName || 'ARV Exchange')}&am=${activePayinOrder.amount || depositAmount}&cu=INR`}
+                        className="py-2.5 px-2 rounded-xl bg-[#5f259f]/20 border border-[#5f259f]/50 hover:bg-[#5f259f]/40 text-center text-xs font-bold text-white transition-all flex flex-col items-center justify-center gap-1"
+                      >
+                        <span className="text-xs font-bold text-[#b388ff]">PhonePe</span>
+                      </a>
+                      <a
+                        href={`paytmmp://pay?pa=${activePayinOrder.upiId || 'arvtrade@fam'}&pn=${encodeURIComponent(activePayinOrder.upiName || 'ARV Exchange')}&am=${activePayinOrder.amount || depositAmount}&cu=INR`}
+                        className="py-2.5 px-2 rounded-xl bg-[#00baf2]/20 border border-[#00baf2]/50 hover:bg-[#00baf2]/40 text-center text-xs font-bold text-white transition-all flex flex-col items-center justify-center gap-1"
+                      >
+                        <span className="text-xs font-bold text-[#00baf2]">Paytm</span>
+                      </a>
+                      <a
+                        href={`tez://upi/pay?pa=${activePayinOrder.upiId || 'arvtrade@fam'}&pn=${encodeURIComponent(activePayinOrder.upiName || 'ARV Exchange')}&am=${activePayinOrder.amount || depositAmount}&cu=INR`}
+                        className="py-2.5 px-2 rounded-xl bg-[#ea4335]/20 border border-[#ea4335]/50 hover:bg-[#ea4335]/40 text-center text-xs font-bold text-white transition-all flex flex-col items-center justify-center gap-1"
+                      >
+                        <span className="text-xs font-bold text-[#ea4335]">Google Pay</span>
+                      </a>
+                    </div>
                   </div>
                 )}
 
