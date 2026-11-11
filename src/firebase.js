@@ -562,13 +562,11 @@ export const SILKPAY_API_KEY = 'gw_2d95805008dfdc532b71f80f5cf2c66a20e9de366d5f6
 export const callSilkPayApi = async (endpointPath, method = 'POST', body = null) => {
   const cleanPath = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
   const urlsToTry = [
+    `/api/silkpay?path=${encodeURIComponent(cleanPath)}`,
+    `/api/payin?path=${encodeURIComponent(cleanPath)}`,
     `/silkpay.php?path=${encodeURIComponent(cleanPath)}`,
     `/payin.php?path=${encodeURIComponent(cleanPath)}`,
     `/api.php?path=${encodeURIComponent(cleanPath)}`,
-    `/api/silkpay.php?path=${encodeURIComponent(cleanPath)}`,
-    `/api/silkpay/index.php?path=${encodeURIComponent(cleanPath)}`,
-    `/api/silkpay?path=${encodeURIComponent(cleanPath)}`,
-    `/api/silkpay${cleanPath}`,
     `${SILKPAY_BASE_URL}${cleanPath}`,
   ];
 
