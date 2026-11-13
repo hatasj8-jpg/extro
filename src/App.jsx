@@ -9,7 +9,6 @@ import { WalletScreen } from './pages/WalletScreen';
 import { MineScreen } from './pages/MineScreen';
 import { InviteScreen } from './pages/InviteScreen';
 import { AuthScreen } from './pages/AuthScreen';
-import { CallPutTradeView } from './components/CallPutTradeView';
 import { Modals } from './components/Modals';
 import { SirAdminScreen } from './pages/SirAdminScreen';
 
@@ -79,15 +78,6 @@ const MainApp = () => {
     return (
       <div className="mobile-container min-vh-100 position-relative">
         <AuthScreen />
-      </div>
-    );
-  }
-
-  if (activeView === 'call-put') {
-    return (
-      <div className="mobile-container min-vh-100 position-relative">
-        <CallPutTradeView />
-        <Modals />
       </div>
     );
   }

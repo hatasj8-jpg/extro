@@ -344,58 +344,17 @@ export const AppProvider = ({ children }) => {
     return () => clearInterval(timer);
   }, [activeTrades, assets]);
 
-  // Place Call / Put Trade
-  const placeTrade = ({ asset, direction, amount, durationSeconds }) => {
-    const currentBalance = isDemoMode ? finances.demoBalance : finances.availableCapital;
-    if (amount > currentBalance) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Insufficient Balance',
-        text: 'Please recharge funds into your vault or switch to Demo mode.',
-        background: '#0d121d',
-        color: '#fff',
-        confirmButtonColor: '#10b981'
-      });
-      return false;
-    }
-
-    sounds.playTradePlace();
-
-    if (isDemoMode) {
-      setFinances(prev => ({ ...prev, demoBalance: prev.demoBalance - amount }));
-    } else {
-      setFinances(prev => ({ ...prev, availableCapital: prev.availableCapital - amount }));
-    }
-
-    const tradeId = 'TX' + Math.floor(10000000 + Math.random() * 90000000);
-    const newTrade = {
-      id: tradeId,
-      assetName: asset.name,
-      assetId: asset.id,
-      direction: direction.toUpperCase(), // 'CALL' or 'PUT'
-      entryPrice: asset.price,
-      amount: Number(amount),
-      durationSeconds: Number(durationSeconds),
-      startTime: Date.now(),
-      endTime: Date.now() + durationSeconds * 1000,
-      isDemo: isDemoMode,
-      payoutRate: 1.85,
-    };
-
-    setActiveTrades(prev => [...prev, newTrade]);
-
+  // Place Call / Put Trade (Permanently Disabled by Admin)
+  const placeTrade = () => {
     Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: `${direction} order placed: ₹${amount}`,
-      showConfirmButton: false,
-      timer: 2000,
+      icon: 'info',
+      title: 'Trading Disabled',
+      text: 'Direct trading has been disabled. Please use Quantify for daily earnings.',
       background: '#0d121d',
-      color: '#fff'
+      color: '#fff',
+      confirmButtonColor: '#10b981'
     });
-
-    return true;
+    return false;
   };
 
   const settleTrade = (trade) => {

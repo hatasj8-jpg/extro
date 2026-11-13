@@ -50,12 +50,6 @@ export const HomeScreen = () => {
   }, [bannerSlides.length]);
 
 
-  const handleSelectMarket = (asset) => {
-    sounds.playClick();
-    setSelectedAsset(asset);
-    setActiveView('call-put');
-  };
-
   const exchanges = ['Huobipro', 'Okex', 'Binance', 'Coinbase'];
 
   // Default crypto market items matching exact screenshot format
@@ -400,17 +394,18 @@ export const HomeScreen = () => {
             <div className="col-4 text-end p-0">Increase or decrease</div>
           </div>
 
-          {/* Asset Rows matching screenshot */}
-          <div className="d-flex flex-column pt-1">
+          {/* Asset Rows (Pure Display - Non-clickable) */}
+          <div className="d-flex flex-column pt-1" style={{ pointerEvents: 'none' }}>
             {marketList.map((item) => {
               return (
                 <div
                   key={item.id}
-                  onClick={() => handleSelectMarket(item)}
-                  className="row mx-0 py-2 align-items-center cursor-pointer border-bottom"
+                  className="row mx-0 py-2 align-items-center border-bottom"
                   style={{
                     borderColor: 'rgba(255, 255, 255, 0.03)',
                     fontSize: '12px',
+                    cursor: 'default',
+                    userSelect: 'none',
                   }}
                 >
                   <div className="col-4 p-0">
