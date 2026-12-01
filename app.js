@@ -280,6 +280,21 @@ function renderHomeTab() {
   if (!currentUser) return;
 }
 
+// Active Team Level State ('L1', 'L2', 'L3')
+let currentTeamLevel = 'L1';
+
+function switchTeamLevel(level, btnEl) {
+  currentTeamLevel = level;
+  document.querySelectorAll('.team-tab-btn').forEach(btn => btn.classList.remove('active'));
+  if (btnEl) {
+    btnEl.classList.add('active');
+  } else {
+    const targetBtn = document.getElementById(`team-btn-${level.toLowerCase()}`);
+    if (targetBtn) targetBtn.classList.add('active');
+  }
+  renderTeamTab();
+}
+
 // 2. TEAM TAB
 function renderTeamTab() {
   if (!currentUser) return;
@@ -307,21 +322,40 @@ function renderTeamTab() {
     }
   }
 
-  document.getElementById('team-count-l1').innerText = `${teamL1.length}`;
-  document.getElementById('team-count-l2').innerText = `${teamL2.length}`;
-  document.getElementById('team-count-l3').innerText = `${teamL3.length}`;
+  const elL1 = document.getElementById('team-count-l1');
+  const elL2 = document.getElementById('team-count-l2');
+  const elL3 = document.getElementById('team-count-l3');
+
+  if (elL1) elL1.innerText = `${teamL1.length}`;
+  if (elL2) elL2.innerText = `${teamL2.length}`;
+  if (elL3) elL3.innerText = `${teamL3.length}`;
 
   const tbody = document.getElementById('team-members-tbody');
+  if (!tbody) return;
   tbody.innerHTML = '';
 
-  const allTeam = [...teamL1, ...teamL2, ...teamL3];
-  if (allTeam.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:16px;">No team members yet</td></tr>`;
+  let currentList = [];
+  let levelName = 'Team A (L1)';
+  if (currentTeamLevel === 'L1') {
+    currentList = teamL1;
+    levelName = 'Team A (L1)';
+  } else if (currentTeamLevel === 'L2') {
+    currentList = teamL2;
+    levelName = 'Team B (L2)';
+  } else if (currentTeamLevel === 'L3') {
+    currentList = teamL3;
+    levelName = 'Team C (L3)';
+  }
+
+  if (currentList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:18px; color:#6b7280; font-size:12px;">No ${levelName} members yet</td></tr>`;
     return;
   }
 
-  allTeam.forEach(m => {
-    const maskedPhone = m.phone.substring(0, 3) + '****' + m.phone.substring(m.phone.length - 2);
+  currentList.forEach(m => {
+    const maskedPhone = m.phone.length > 5 
+      ? m.phone.substring(0, 3) + '****' + m.phone.substring(m.phone.length - 2)
+      : m.phone;
     tbody.innerHTML += `
       <tr>
         <td>${getTodayDateStr()}</td>
