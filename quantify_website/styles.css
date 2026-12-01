@@ -730,7 +730,9 @@ body {
   background-color: #ffffff;
   border-radius: 16px;
   overflow-y: auto;
-  padding: 20px 16px 24px 16px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 20px 16px 40px 16px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   position: relative;
   box-sizing: border-box;
