@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Extro Exchange - Admin Panel</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      background-color: #08101e;
+      color: #ffffff;
+      padding: 20px;
+    }
+    .admin-wrapper {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #0b1a30;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      border: 1px solid #f5a623;
+    }
+    .card-box {
+      background: #152642;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    h2, h3, h4 { color: #f5a623; }
+    .btn-action {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="admin-wrapper">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #1f3558; padding-bottom:16px;">
+      <h2><img src="logo.png" style="height: 32px; width: 32px; object-fit: contain; vertical-align: middle; margin-right: 8px; border-radius: 6px;"> Extro Exchange Admin Portal</h2>
+      <a href="index.html" class="btn-action" style="background:#f5a623; color:#0b1a30; text-decoration:none;">Go to App</a>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card-box">
+      <h3>Quick Actions</h3>
+      <div style="display:flex; gap:12px; margin-top:12px;">
+        <button onclick="adminAdjustUserBalance()" class="btn-action" style="background:#f5a623; color:#0b1a30;">
+          <i class="fa-solid fa-coins"></i> Add / Remove Balance, Bonus or Salary
+        </button>
+        <button onclick="adminRunAutoSalary()" class="btn-action" style="background:#10b981; color:#fff;">
+          <i class="fa-solid fa-clock"></i> Run Auto Salary Distribution (11 AM Trigger)
+        </button>
+      </div>
+    </div>
+
+    <!-- Recharge Approval -->
+    <div class="card-box">
+      <h3>Recharge Management (Min ₹700 + Auto 10% Referral Bonus)</h3>
+      <table class="team-table" style="margin-top:12px; color:#fff;">
+        <thead>
+          <tr style="background:#08101e; color:#f5a623;">
+            <th>User Phone</th>
+            <th>Amount</th>
+            <th>UTR Ref</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="admin-recharges-tbody" style="color:#eee;"></tbody>
+      </table>
+    </div>
+
+    <!-- Withdrawal Status Management -->
+    <div class="card-box">
+      <h3>Withdrawal Management (3 Buttons: Pending, Bank processing, Complete)</h3>
+      <div id="admin-withdrawals-list" style="margin-top:12px; color:#222;"></div>
+    </div>
+
+    <!-- Users Overview -->
+    <div class="card-box">
+      <h3>Registered Users Database</h3>
+      <div id="admin-users-list" style="margin-top:12px; max-height:300px; overflow-y:auto; color:#222;"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      seedDefaultData();
+      openAdminPanel();
+    });
+  </script>
+</body>
+</html>

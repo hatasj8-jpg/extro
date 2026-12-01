@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Extro Exchange - AI Quantitative Platform</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+  <!-- MOBILE SHELL CONTAINER -->
+  <div class="app-container">
+
+    <!-- ================= AUTH CONTAINER ================= -->
+    <div id="auth-container" class="auth-wrapper" style="display: none;">
+      <div class="auth-logo"><img src="logo_full.png" alt="Extro Exchange Logo"></div>
+      <h2 style="font-size: 22px; font-weight: 800; color: #0b1a30; margin-bottom: 4px;">Extro Exchange</h2>
+      <p style="font-size: 12px; color: #6b7280; margin-bottom: 20px;">Secure • Fast • Reliable AI Quant Platform</p>
+
+      <!-- LOGIN FORM -->
+      <div id="auth-login-box">
+        <form onsubmit="handleLogin(event)">
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Phone Number</label>
+            <input type="text" id="login-phone" class="form-control" placeholder="Please enter your phone number" required>
+          </div>
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Login Password</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Please enter your password" required>
+          </div>
+          <button type="submit" class="btn-primary-yellow" style="margin-top: 15px;">Log in</button>
+          <button type="button" class="btn-secondary-yellow" onclick="document.getElementById('auth-login-box').style.display='none'; document.getElementById('auth-reg-box').style.display='block';">Register New Account</button>
+        </form>
+      </div>
+
+      <!-- REGISTER FORM (Email & Security Code Removed, Confirm Password Added) -->
+      <div id="auth-reg-box" style="display: none;">
+        <form onsubmit="handleRegister(event)">
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Phone Number</label>
+            <input type="text" id="reg-phone" class="form-control" placeholder="Please enter the phone number" required>
+          </div>
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Login Password</label>
+            <input type="password" id="reg-password" class="form-control" placeholder="Please enter your password" required>
+          </div>
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Confirm Password</label>
+            <input type="password" id="reg-confirm-password" class="form-control" placeholder="Please confirm your password" required>
+          </div>
+          <div class="form-group" style="text-align: left;">
+            <label class="form-label">Invitation Code</label>
+            <input type="text" id="reg-invite" class="form-control" placeholder="Invitation code" value="568052">
+          </div>
+          <button type="submit" class="btn-primary-yellow" style="margin-top: 15px;">Register</button>
+          <button type="button" class="btn-secondary-yellow" onclick="document.getElementById('auth-reg-box').style.display='none'; document.getElementById('auth-login-box').style.display='block';">Back to Log in</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ================= MAIN APP CONTAINER ================= -->
+    <div id="main-app-container">
+
+      <!-- TOP HEADER BAR -->
+      <header class="top-header">
+        <div class="logo-container">
+          <div class="logo-icon"><img src="logo.png" alt="Extro Exchange Logo"></div>
+          <div class="logo-title">Extro <span>Exchange</span></div>
+        </div>
+        <div class="header-actions">
+          <button class="app-btn-pill" onclick="alert('Downloading Extro Exchange Official App APK...')">
+            <i class="fa-solid fa-download"></i> App
+          </button>
+          <button class="icon-btn" onclick="alert('Customer Service Support Online 24/7')">
+            <i class="fa-solid fa-headset"></i>
+          </button>
+          <button class="icon-btn" onclick="alert('Language selected: English')">
+            <i class="fa-solid fa-globe"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: HOME -->
+      <div id="tab-home" class="tab-content active">
+        <!-- Banner Slider (Extro Exchange Banners) -->
+        <div class="banner-carousel-container">
+          <img id="banner-slide-img" src="banner1.jpg" class="banner-img-slide" alt="Extro Exchange Banner">
+          <div class="banner-dots">
+            <div class="banner-dot active" onclick="setBannerSlide(0)"></div>
+            <div class="banner-dot" onclick="setBannerSlide(1)"></div>
+          </div>
+        </div>
+
+        <!-- Announcement Ticker -->
+        <div class="notice-bar">
+          <i class="fa-solid fa-bullhorn" style="color: #f5a623;"></i>
+          <span>Grow Together • Earn Together with Extro Exchange! Daily Compounding Yield 6%. Minimum Recharge ₹700. Minimum Withdrawal ₹300 (Tax 20%). 10% Referral Bonus on First Deposit!</span>
+        </div>
+
+        <!-- Quick 6 Grid Actions -->
+        <div class="menu-grid">
+          <div class="menu-item" onclick="openModal('modal-recharge')">
+            <div class="menu-icon"><i class="fa-solid fa-wallet"></i></div>
+            <div class="menu-label">Recharge</div>
+          </div>
+          <div class="menu-item" onclick="openModal('modal-withdrawal')">
+            <div class="menu-icon"><i class="fa-solid fa-money-bill-transfer"></i></div>
+            <div class="menu-label">Withdrawals</div>
+          </div>
+          <div class="menu-item" onclick="copyInviteLink()">
+            <div class="menu-icon"><i class="fa-solid fa-share-nodes"></i></div>
+            <div class="menu-label">Share Friends</div>
+          </div>
+          <div class="menu-item" onclick="openModal('modal-intro')">
+            <div class="menu-icon"><i class="fa-solid fa-building"></i></div>
+            <div class="menu-label">Introduction</div>
+          </div>
+          <div class="menu-item" onclick="switchTab('team')">
+            <div class="menu-icon"><i class="fa-solid fa-users"></i></div>
+            <div class="menu-label">Team</div>
+          </div>
+          <div class="menu-item" onclick="alert('Joining Official Extro Exchange Telegram Community...')">
+            <div class="menu-icon"><i class="fa-solid fa-comments"></i></div>
+            <div class="menu-label">Community</div>
+          </div>
+        </div>
+
+        <!-- USER INCOME PROJECTION SECTION (6% Daily Compounding Tables) -->
+        <div class="section-title">
+          <span><i class="fa-solid fa-chart-pie" style="color:#f5a623;"></i> User Income Projection (6% Daily)</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px;">
+          <div style="background: #ffffff; border: 1.5px solid #f5a623; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; box-shadow: var(--shadow);" onclick="showProjectionModal('10000')">
+            <div style="font-size: 10px; color: #6b7280; font-weight: 700;">CAPITAL</div>
+            <div style="font-size: 14px; font-weight: 900; color: #0b1a30; margin: 2px 0;">₹10,000</div>
+            <div style="font-size: 10px; background: #fff8e7; color: #d97706; padding: 2px; border-radius: 4px; font-weight: 700;">90-Day Chart</div>
+          </div>
+          <div style="background: #ffffff; border: 1.5px solid #f5a623; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; box-shadow: var(--shadow);" onclick="showProjectionModal('30000')">
+            <div style="font-size: 10px; color: #6b7280; font-weight: 700;">CAPITAL</div>
+            <div style="font-size: 14px; font-weight: 900; color: #0b1a30; margin: 2px 0;">₹30,000</div>
+            <div style="font-size: 10px; background: #fff8e7; color: #d97706; padding: 2px; border-radius: 4px; font-weight: 700;">90-Day Chart</div>
+          </div>
+          <div style="background: #ffffff; border: 1.5px solid #f5a623; border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; box-shadow: var(--shadow);" onclick="showProjectionModal('50000')">
+            <div style="font-size: 10px; color: #6b7280; font-weight: 700;">CAPITAL</div>
+            <div style="font-size: 14px; font-weight: 900; color: #0b1a30; margin: 2px 0;">₹50,000</div>
+            <div style="font-size: 10px; background: #fff8e7; color: #d97706; padding: 2px; border-radius: 4px; font-weight: 700;">90-Day Chart</div>
+          </div>
+        </div>
+
+        <!-- Live Crypto Tickers -->
+        <div class="section-title">
+          <span>Timely Quotation</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Real-Time AI Market</span>
+        </div>
+
+        <div class="market-grid">
+          <div class="market-card">
+            <div class="market-name">BTC / USDT</div>
+            <div class="market-price">102244.29</div>
+            <span class="market-change up">+0.59%</span>
+          </div>
+          <div class="market-card">
+            <div class="market-name">ETH / USDT</div>
+            <div class="market-price">3863.60</div>
+            <span class="market-change down">-1.40%</span>
+          </div>
+          <div class="market-card">
+            <div class="market-name">BNB / USDT</div>
+            <div class="market-price">685.10</div>
+            <span class="market-change up">+1.15%</span>
+          </div>
+          <div class="market-card">
+            <div class="market-name">SOL / USDT</div>
+            <div class="market-price">214.80</div>
+            <span class="market-change up">+3.20%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TEAM -->
+      <div id="tab-team" class="tab-content">
+        <div class="page-header" style="position: relative; margin: -12px -12px 12px -12px;">
+          <div class="page-title">Extro Team Promotion</div>
+        </div>
+
+        <!-- Team Tabs Badges -->
+        <div class="team-tabs">
+          <div class="team-tab-btn active">
+            <div class="team-level-name">Team A (L1)</div>
+            <div id="team-count-l1" class="team-level-count">0/5</div>
+          </div>
+          <div class="team-tab-btn">
+            <div class="team-level-name">Team B (L2)</div>
+            <div id="team-count-l2" class="team-level-count">0/1</div>
+          </div>
+          <div class="team-tab-btn">
+            <div class="team-level-name">Team C (L3)</div>
+            <div id="team-count-l3" class="team-level-count">0/7</div>
+          </div>
+        </div>
+
+        <!-- Invitation Box -->
+        <div class="banner-card" style="background: #ffffff; color: var(--text-main); margin-bottom: 14px;">
+          <div style="font-size: 14px; font-weight: 800; color: #f5a623;">Invite Friends & Get 10% Commission</div>
+          <p style="color: #666; font-size: 11px; margin-top: 4px;">Earn 10% instant commission on every A-level user's first deposit!</p>
+          <button class="btn-primary-yellow" style="margin-top: 10px; padding: 10px; font-size: 13px;" onclick="copyInviteLink()">Copy Invitation Code / Link</button>
+        </div>
+
+        <!-- Team Members Table -->
+        <table class="team-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Phone Number</th>
+              <th>Recharge Amount</th>
+            </tr>
+          </thead>
+          <tbody id="team-members-tbody">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TAB 3: QUANTIFY (Daily 6% Profit) -->
+      <div id="tab-quantify" class="tab-content">
+        <div class="quantify-hero">
+          <div style="font-size: 50px; color: #f5a623; margin-bottom: 10px;">
+            <i class="fa-solid fa-coins"></i>
+          </div>
+          <button id="btn-start-quantify" class="btn-primary-yellow" onclick="executeQuantification()">Click Quantification</button>
+        </div>
+
+        <!-- 4 Stats Cards -->
+        <div class="stats-grid-2x2">
+          <div class="stat-box">
+            <div class="stat-title">Total income</div>
+            <div id="quantify-total-income" class="stat-value">₹0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-title">Today's income</div>
+            <div id="quantify-today-income" class="stat-value">₹0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-title">Trading quantity</div>
+            <div class="stat-value" style="color: #222;">1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-title">Trading profit</div>
+            <div class="stat-value" style="color: #10b981;">6%</div>
+          </div>
+        </div>
+
+        <div class="guidelines-box" style="margin-top: 16px;">
+          <div class="guidelines-title"><i class="fa-solid fa-circle-info"></i> Extro Quantification Rules:</div>
+          1. Click quantification <b>ONCE per calendar day</b>.<br>
+          2. Resets automatically after <b>12:00 AM midnight</b> (no 24h timer constraint).<br>
+          3. Daily yield rate is <b>6% compounding</b>.
+        </div>
+      </div>
+
+      <!-- TAB 4: WALLET -->
+      <div id="tab-wallet" class="tab-content">
+        <!-- Balance Card -->
+        <div class="wallet-card">
+          <div class="wallet-balance-title">Total Balance</div>
+          <div id="wallet-total-bal" class="wallet-balance-amount">₹0.00</div>
+          <div class="wallet-sub-row">
+            <div class="wallet-sub-item">
+              <div class="wallet-sub-label">Today's income</div>
+              <div id="wallet-today-inc" class="wallet-sub-value">₹0.00</div>
+            </div>
+            <div class="wallet-sub-item" style="text-align: right;">
+              <div class="wallet-sub-label">Total income</div>
+              <div id="wallet-total-inc" class="wallet-sub-value">₹0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="wallet-actions">
+          <button class="btn-wallet-action primary" onclick="openModal('modal-recharge')">
+            <i class="fa-solid fa-plus-circle"></i> Recharge
+          </button>
+          <button class="btn-wallet-action" onclick="openModal('modal-withdrawal')">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Withdrawals
+          </button>
+        </div>
+
+        <!-- Wallet Options List -->
+        <div class="menu-list-card">
+          <div class="menu-list-item" onclick="openModal('modal-bank')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-credit-card menu-item-icon"></i> Bank Card Binding
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="renderFundingRecords(); openModal('modal-records');">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-receipt menu-item-icon"></i> Funding Records
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: MINE -->
+      <div id="tab-mine" class="tab-content">
+        <!-- User Profile Card -->
+        <div class="user-profile-header">
+          <div class="avatar"><i class="fa-solid fa-user"></i></div>
+          <div class="user-info-details">
+            <div class="user-phone-row">
+              <span id="mine-user-phone" class="user-phone">954**99</span>
+              <span class="badge-copy" onclick="copyInviteLink()">copy</span>
+            </div>
+            <div id="mine-user-uid" class="user-uid">UID:705815</div>
+          </div>
+          <div id="mine-user-vip" class="vip-badge">VIP0</div>
+        </div>
+
+        <!-- Balance Summary Card -->
+        <div class="banner-card" style="background: #ffffff; color: var(--text-main); margin-bottom: 16px;">
+          <div style="font-size: 11px; color: var(--text-muted);">Total balance</div>
+          <div id="mine-total-bal" style="font-size: 24px; font-weight: 800; color: #f5a623; margin: 4px 0 12px 0;">0 Rs</div>
+          <div style="display: flex; justify-content: space-between; border-top: 1px solid #f0f0f0; padding-top: 10px; font-size: 12px;">
+            <div>Today's income: <b id="mine-today-inc">0 Rs</b></div>
+            <div>Total income: <b id="mine-total-inc">0 Rs</b></div>
+          </div>
+        </div>
+
+        <!-- Menu List -->
+        <div class="menu-list-card">
+          <div class="menu-list-item" onclick="openModal('modal-vip-info')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-award menu-item-icon"></i> Extro Salary & Promotion Chart
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="renderFundingRecords(); openModal('modal-records');">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-receipt menu-item-icon"></i> Funding Records
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="openModal('modal-bank')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-credit-card menu-item-icon"></i> Bank card binding
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="switchTab('team')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-users menu-item-icon"></i> Team
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="alert('Password feature available in next update')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-lock menu-item-icon"></i> Change login password
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="handleLogout()">
+            <div class="menu-item-left" style="color: #6b7280;">
+              <i class="fa-solid fa-right-from-bracket menu-item-icon" style="color: #6b7280;"></i> Logout
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM NAVIGATION BAR (5 OPTIONS ONLY) -->
+      <nav class="bottom-nav">
+        <a id="nav-home" class="nav-item active" onclick="switchTab('home')">
+          <i class="fa-solid fa-house nav-icon"></i>
+          <span>Home</span>
+        </a>
+        <a id="nav-team" class="nav-item" onclick="switchTab('team')">
+          <i class="fa-solid fa-users nav-icon"></i>
+          <span>Team</span>
+        </a>
+        <a id="nav-quantify" class="nav-item" onclick="switchTab('quantify')">
+          <i class="fa-solid fa-chart-line nav-icon"></i>
+          <span>Quantify</span>
+        </a>
+        <a id="nav-wallet" class="nav-item" onclick="switchTab('wallet')">
+          <i class="fa-solid fa-wallet nav-icon"></i>
+          <span>Wallet</span>
+        </a>
+        <a id="nav-mine" class="nav-item" onclick="switchTab('mine')">
+          <i class="fa-solid fa-user nav-icon"></i>
+          <span>Mine</span>
+        </a>
+      </nav>
+
+    </div><!-- /main-app-container -->
+
+  </div><!-- /app-container -->
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- MODAL 1: RECHARGE (Yellow Theme, Min ₹700) -->
+  <div id="modal-recharge" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Recharge</h3>
+        <button onclick="closeModal('modal-recharge')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <form onsubmit="handleRechargeSubmit(event)">
+        <label class="form-label">Select payment channel</label>
+        <div class="payment-channels">
+          <button type="button" class="channel-btn active">SilkPay-UPI (Auto)</button>
+          <button type="button" class="channel-btn">SilkPay-QR (Auto)</button>
+          <button type="button" class="channel-btn">SilkPay-IMPS</button>
+          <button type="button" class="channel-btn">ExtroPay-111</button>
+          <button type="button" class="channel-btn">ExtroPay-222</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Payment amount</label>
+          <input type="number" id="recharge-amount-input" class="form-control" placeholder="Minimum 700" value="700" min="700" required>
+        </div>
+
+        <div style="font-size:12px; color:red; margin-bottom:10px; font-weight:600;">
+          Single recharge amount: 700 Rs -100000 Rs
+        </div>
+
+        <!-- Presets -->
+        <div class="amount-presets">
+          <button type="button" class="preset-btn active" onclick="selectPresetAmount(700)">700</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(1000)">1000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(2000)">2000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(3000)">3000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(5000)">5000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(8000)">8000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(10000)">10000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(20000)">20000</button>
+          <button type="button" class="preset-btn" onclick="selectPresetAmount(50000)">50000</button>
+        </div>
+
+        <button type="submit" class="btn-primary-yellow">Recharge</button>
+
+        <div class="guidelines-box">
+          <div class="guidelines-title">How to quickly complete the recharge:</div>
+          1. Minimum recharge amount of Extro Exchange is Rs 700.<br>
+          2. Platform has 5 high-speed recharge channels.<br>
+          3. Instant 10% referral bonus credited to inviter on deposit approval!
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: WITHDRAWAL (Min ₹300, 20% Tax, Mon-Fri 7 AM - 8 AM) -->
+  <div id="modal-withdrawal" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Withdrawals</h3>
+        <button onclick="closeModal('modal-withdrawal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <div class="wallet-card" style="padding:14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; font-size:12px;">
+          <div>Total balance: <b id="withdraw-modal-tot-bal">₹0.00</b></div>
+          <div>Available balance: <b id="withdraw-modal-avail-bal">₹0.00</b></div>
+        </div>
+      </div>
+
+      <form onsubmit="handleWithdrawalSubmit(event)">
+        <div class="form-group">
+          <label class="form-label">Withdrawal Amount (Rs)</label>
+          <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Please enter withdrawal amount" min="300" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Confirm Login Password</label>
+          <input type="password" id="withdraw-password-input" class="form-control" placeholder="Please enter login password" required>
+        </div>
+
+        <button type="submit" class="btn-primary-yellow">Withdrawals</button>
+
+        <div class="guidelines-box">
+          <div class="guidelines-title">Withdrawal Guidelines:</div>
+          1. Minimum withdrawal amount is Rs 300.<br>
+          2. Withdrawal time: 7am to 8am, Monday to Friday.<br>
+          3. Withdrawal tax is 20%.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: BANK CARD BINDING -->
+  <div id="modal-bank" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Bank card binding</h3>
+        <button onclick="closeModal('modal-bank')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <form onsubmit="handleBankCardSubmit(event)">
+        <div class="form-group">
+          <label class="form-label">Name</label>
+          <input type="text" id="bank-name-input" class="form-control" placeholder="Your name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bank account number</label>
+          <input type="text" id="bank-acc-input" class="form-control" placeholder="Your bank account number" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">IFSC</label>
+          <input type="text" id="bank-ifsc-input" class="form-control" placeholder="Your IFSC code" required>
+        </div>
+
+        <button type="submit" class="btn-primary-yellow">Confirm</button>
+
+        <div class="guidelines-box">
+          <div class="guidelines-title">Bank binding instructions:</div>
+          1. Fill in the cardholder's name.<br>
+          2. Fill in the bank account number.<br>
+          3. Fill in the correct IFSC (11 digits, 5th digit is 0).
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: VIP SALARY CHART & REWARDS -->
+  <div id="modal-vip-info" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Extro Exchange VIP Salary & Promotion</h3>
+        <button onclick="closeModal('modal-vip-info')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <img src="salary_chart.jpg" style="width: 100%; border-radius: 8px; margin-bottom: 12px; box-shadow: var(--shadow);" alt="Salary Chart">
+
+      <table class="team-table" style="margin-bottom: 16px;">
+        <thead>
+          <tr>
+            <th>Broker Class</th>
+            <th>Team L1</th>
+            <th>Team User</th>
+            <th>Daily Salary</th>
+            <th>Reward</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><b>VIP1</b></td><td>5</td><td>22</td><td style="color:#10b981; font-weight:bold;">₹500</td><td>₹300</td></tr>
+          <tr><td><b>VIP2</b></td><td>12</td><td>55</td><td style="color:#10b981; font-weight:bold;">₹900</td><td>₹1000</td></tr>
+          <tr><td><b>VIP3</b></td><td>35</td><td>150</td><td style="color:#10b981; font-weight:bold;">₹1800</td><td>₹2200</td></tr>
+          <tr><td><b>VIP4</b></td><td>50</td><td>200</td><td style="color:#10b981; font-weight:bold;">₹2500</td><td>₹3000</td></tr>
+          <tr><td><b>VIP5</b></td><td>62</td><td>300</td><td style="color:#10b981; font-weight:bold;">₹4000</td><td>₹5000</td></tr>
+          <tr><td><b>VIP6</b></td><td>100</td><td>500</td><td style="color:#10b981; font-weight:bold;">₹6000</td><td>₹10000</td></tr>
+          <tr><td><b>VIP7</b></td><td>200</td><td>1000</td><td style="color:#10b981; font-weight:bold;">₹11000</td><td>₹30000</td></tr>
+        </tbody>
+      </table>
+
+      <button class="btn-primary-yellow" onclick="claimVipSalary()">Claim Today's VIP Salary (11:00 AM)</button>
+    </div>
+  </div>
+
+  <!-- MODAL 5: INCOME PROJECTION VIEW -->
+  <div id="modal-projection" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="projection-capital-title" style="font-size:16px;">User Income Projection</h3>
+        <button onclick="closeModal('modal-projection')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <img id="projection-modal-img" src="projection_10k.jpg" style="width: 100%; border-radius: 8px; box-shadow: var(--shadow);" alt="Income Projection">
+    </div>
+  </div>
+
+  <!-- MODAL 6: FUNDING RECORDS -->
+  <div id="modal-records" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Funding Records</h3>
+        <button onclick="closeModal('modal-records')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+      <div id="funding-records-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: INTRODUCTION -->
+  <div id="modal-intro" class="modal-overlay">
+    <div class="modal-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px;">Extro Exchange Introduction</h3>
+        <button onclick="closeModal('modal-intro')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+      <p style="font-size:13px; line-height:1.6; color:#444;">
+        Extro Exchange is an industry-benchmark AI quantitative trading platform committed to creating maximum value for users with 6% daily compounding yield. Secure • Fast • Reliable.
+      </p>
+    </div>
+  </div>
+
+  <!-- MODAL 8: FULL ADMIN PANEL -->
+  <div id="modal-admin" class="modal-overlay">
+    <div class="modal-body" style="max-height:95vh;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px; color:#ef4444;"><i class="fa-solid fa-user-shield"></i> Extro Admin Control Panel</h3>
+        <button onclick="closeModal('modal-admin')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+
+      <!-- Quick Actions -->
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <button onclick="adminAdjustUserBalance()" style="flex:1; background:#f5a623; color:#0b1a30; border:none; padding:10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">
+          Add/Remove Balance / Bonus
+        </button>
+        <button onclick="adminRunAutoSalary()" style="flex:1; background:#10b981; color:#fff; border:none; padding:10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">
+          Run Auto Salary (11 AM)
+        </button>
+      </div>
+
+      <!-- Pending Recharges -->
+      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Recharge Requests</h4>
+      <table class="team-table" style="margin-bottom:16px;">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Amount</th>
+            <th>UTR</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="admin-recharges-tbody"></tbody>
+      </table>
+
+      <!-- Withdrawals Management with 3 Buttons -->
+      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Withdrawal Requests (3 Buttons: Pending, Bank processing, Complete)</h4>
+      <div id="admin-withdrawals-list" style="margin-bottom:16px;"></div>
+
+      <!-- Users List -->
+      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Registered Users</h4>
+      <div id="admin-users-list" style="max-height:200px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:8px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 9: SHARE & INVITATION LINK -->
+  <div id="modal-share" class="modal-overlay">
+    <div class="modal-body" style="background-color: #ffffff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30;">Invite Friends & Earn</h3>
+        <button onclick="closeModal('modal-share')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
+      </div>
+
+      <!-- Hero Card -->
+      <div style="background: linear-gradient(135deg, #0b1a30 0%, #152642 100%); border-radius:14px; padding:18px; color:#ffffff; text-align:center; margin-bottom:18px; border:1px solid #f5a623; box-shadow: 0 4px 14px rgba(11, 26, 48, 0.2);">
+        <div style="width:50px; height:50px; background:rgba(245, 166, 35, 0.15); border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 10px auto; color:#f5a623; font-size:22px;">
+          <i class="fa-solid fa-gift"></i>
+        </div>
+        <div style="font-size:16px; font-weight:800; color:#f5a623;">10% Referral Commission</div>
+        <p style="font-size:11px; color:#d1d5db; margin-top:4px; line-height:1.4;">
+          Invite friends to join Extro Exchange. Receive 10% instant cash commission on their deposit!
+        </p>
+      </div>
+
+      <!-- Invite Code Field -->
+      <div class="form-group">
+        <label class="form-label">Your Invitation Code</label>
+        <div class="copy-input-group">
+          <input type="text" id="share-modal-code" value="------" readonly>
+          <button class="btn-copy-action" onclick="copyTextFromInput('share-modal-code', 'Invitation Code')">
+            <i class="fa-solid fa-copy"></i> Copy Code
+          </button>
+        </div>
+      </div>
+
+      <!-- Invite Link Field -->
+      <div class="form-group" style="margin-top:14px;">
+        <label class="form-label">Your Referral Link</label>
+        <div class="copy-input-group">
+          <input type="text" id="share-modal-link" value="https://extroexchange.online/..." readonly>
+          <button class="btn-copy-action" onclick="copyTextFromInput('share-modal-link', 'Invitation Link')">
+            <i class="fa-solid fa-link"></i> Copy Link
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Share Button -->
+      <button class="btn-primary-yellow" style="margin-top:18px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="copyFullInviteMessage()">
+        <i class="fa-solid fa-share-nodes"></i> Copy Full Invitation Message
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-notification">
+    <i class="fa-solid fa-circle-check"></i>
+    <span id="toast-msg">Copied to clipboard!</span>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
