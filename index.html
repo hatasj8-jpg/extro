@@ -73,7 +73,7 @@
           <button class="app-btn-pill" onclick="alert('Downloading Extro Exchange Official App APK...')">
             <i class="fa-solid fa-download"></i> App
           </button>
-          <button class="icon-btn" onclick="alert('Customer Service Support Online 24/7')">
+          <button class="icon-btn" onclick="openModal('modal-customer-support')">
             <i class="fa-solid fa-headset"></i>
           </button>
           <button class="icon-btn" onclick="alert('Language selected: English')">
@@ -121,7 +121,7 @@
             <div class="menu-icon"><i class="fa-solid fa-users"></i></div>
             <div class="menu-label">Team</div>
           </div>
-          <div class="menu-item" onclick="alert('Joining Official Extro Exchange Telegram Community...')">
+          <div class="menu-item" onclick="openModal('modal-telegram-support')">
             <div class="menu-icon"><i class="fa-solid fa-comments"></i></div>
             <div class="menu-label">Community</div>
           </div>
@@ -335,6 +335,18 @@
           <div class="menu-list-item" onclick="openModal('modal-vip-info')">
             <div class="menu-item-left">
               <i class="fa-solid fa-award menu-item-icon"></i> Extro Salary & Promotion Chart
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="openModal('modal-customer-support')">
+            <div class="menu-item-left">
+              <i class="fa-solid fa-headset menu-item-icon" style="color: #f5a623;"></i> Official Customer Support
+            </div>
+            <i class="fa-solid fa-chevron-right arrow-right"></i>
+          </div>
+          <div class="menu-list-item" onclick="openModal('modal-telegram-support')">
+            <div class="menu-item-left">
+              <i class="fa-brands fa-telegram menu-item-icon" style="color: #24A1DE;"></i> Telegram Support
             </div>
             <i class="fa-solid fa-chevron-right arrow-right"></i>
           </div>
@@ -675,6 +687,65 @@
         </div>
         <button type="submit" class="btn-primary-yellow" style="margin-top: 18px;">Update Password</button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL 11: OFFICIAL CUSTOMER SUPPORT -->
+  <div id="modal-customer-support" class="modal-overlay">
+    <div class="modal-body" style="background-color: #ffffff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30; display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid fa-headset" style="color:#f5a623;"></i> Customer Support
+        </h3>
+        <button onclick="closeModal('modal-customer-support')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
+      </div>
+
+      <div style="background:#f9fafb; border-radius:12px; padding:16px; border:1px solid #e5e7eb; margin-bottom:16px; text-align:center;">
+        <div style="font-size:40px; color:#f5a623; margin-bottom:8px;">
+          <i class="fa-solid fa-headset"></i>
+        </div>
+        <div style="font-size:16px; font-weight:800; color:#0b1a30; margin-bottom:4px;">Official Customer Service 24/7</div>
+        <div style="font-size:12px; color:#6b7280; margin-bottom:12px;">Working Hours: 7:00 AM – 10:00 PM (IST)</div>
+        <div style="font-size:13px; color:#374151; line-height:1.5;">
+          Have questions about deposits, withdrawals, or referral commissions? Contact our official support team anytime.
+        </div>
+      </div>
+
+      <a href="https://t.me/ExtroExchangeSupport" target="_blank" class="btn-primary-yellow" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; margin-bottom:10px; font-weight:700;">
+        <i class="fa-brands fa-telegram" style="font-size:20px;"></i> Contact Live Telegram Support
+      </a>
+      <button class="btn-primary-yellow" onclick="closeModal('modal-customer-support')" style="background:#e5e7eb; color:#374151;">Close</button>
+    </div>
+  </div>
+
+  <!-- MODAL 12: TELEGRAM SUPPORT & COMMUNITY -->
+  <div id="modal-telegram-support" class="modal-overlay">
+    <div class="modal-body" style="background-color: #ffffff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30; display:flex; align-items:center; gap:8px;">
+          <i class="fa-brands fa-telegram" style="color:#24A1DE;"></i> Telegram Support
+        </h3>
+        <button onclick="closeModal('modal-telegram-support')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
+      </div>
+
+      <div style="background:#f0f9ff; border-radius:12px; padding:16px; border:1px solid #bae6fd; margin-bottom:16px; text-align:center;">
+        <div style="font-size:40px; color:#24A1DE; margin-bottom:8px;">
+          <i class="fa-brands fa-telegram"></i>
+        </div>
+        <div style="font-size:16px; font-weight:800; color:#0b1a30; margin-bottom:4px;">Official Telegram Community</div>
+        <div style="font-size:12px; color:#0369a1; margin-bottom:12px;">Signals • Salary Events • Live Updates</div>
+        <div style="font-size:13px; color:#334155; line-height:1.5;">
+          Join our official Telegram channel & group to receive daily trading signals, platform news, and support.
+        </div>
+      </div>
+
+      <a href="https://t.me/ExtroExchangeOfficial" target="_blank" class="btn-primary-yellow" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; background:#24A1DE; color:#ffffff; font-weight:700; margin-bottom:10px;">
+        <i class="fa-brands fa-telegram" style="font-size:20px;"></i> Join Official Telegram Channel
+      </a>
+      <a href="https://t.me/ExtroExchangeSupport" target="_blank" class="btn-primary-yellow" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; margin-bottom:10px; font-weight:700;">
+        <i class="fa-solid fa-headset" style="font-size:18px;"></i> Contact Customer Service
+      </a>
+      <button class="btn-primary-yellow" onclick="closeModal('modal-telegram-support')" style="background:#e5e7eb; color:#374151;">Close</button>
     </div>
   </div>
 
