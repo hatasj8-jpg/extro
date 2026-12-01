@@ -510,6 +510,11 @@ function renderMineTab() {
   document.getElementById('mine-total-bal').innerText = `${(currentUser.balance || 0).toFixed(2)} Rs`;
   document.getElementById('mine-today-inc').innerText = `${(currentUser.todayIncome || 0).toFixed(2)} Rs`;
   document.getElementById('mine-total-inc').innerText = `${(currentUser.totalIncome || 0).toFixed(2)} Rs`;
+
+  const adminItem = document.getElementById('mine-admin-item');
+  if (adminItem) {
+    adminItem.style.display = (currentUser.isAdmin || currentUser.phone === 'admin') ? 'flex' : 'none';
+  }
 }
 
 /* ================= MODALS & ACTIONS ================= */
