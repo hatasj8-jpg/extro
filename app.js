@@ -380,7 +380,7 @@ function renderQuantifyTab() {
   if ((currentUser.balance || 0) <= 0) {
     todayIncomeEl.innerText = '₹0.00';
     btn.disabled = false;
-    btn.innerText = 'Click Quantification (Recharge Required)';
+    btn.innerText = 'Click Quantification';
   } else if (currentUser.lastQuantifyDate === todayStr) {
     todayIncomeEl.innerText = `₹${(currentUser.todayIncome || 0).toFixed(2)}`;
     btn.disabled = true;
