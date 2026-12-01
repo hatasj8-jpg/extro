@@ -1,0 +1,1134 @@
+/**
+ * Extro Exchange Application Logic
+ * Pure JS State Management with LocalStorage
+ */
+
+// Initialize LocalStorage DB
+const DB = {
+  getUsers: () => JSON.parse(localStorage.getItem('extro_users') || '{}'),
+  setUsers: (users) => localStorage.setItem('extro_users', JSON.stringify(users)),
+  getActivePhone: () => localStorage.getItem('extro_active_phone'),
+  setActivePhone: (phone) => localStorage.setItem('extro_active_phone', phone),
+  getRecharges: () => JSON.parse(localStorage.getItem('extro_recharges') || '[]'),
+  setRecharges: (data) => localStorage.setItem('extro_recharges', JSON.stringify(data)),
+  getWithdrawals: () => JSON.parse(localStorage.getItem('extro_withdrawals') || '[]'),
+  setWithdrawals: (data) => localStorage.setItem('extro_withdrawals', JSON.stringify(data)),
+  getTransactions: () => JSON.parse(localStorage.getItem('extro_transactions') || '[]'),
+  setTransactions: (data) => localStorage.setItem('extro_transactions', JSON.stringify(data))
+};
+
+// Extro Exchange VIP Salary & Promotion Config
+const VIP_CONFIG = [
+  { level: 0, teamL1: 0, teamUser: 0, salary: 0, reward: 0 },
+  { level: 1, teamL1: 5, teamUser: 22, salary: 500, reward: 300 },
+  { level: 2, teamL1: 12, teamUser: 55, salary: 900, reward: 1000 },
+  { level: 3, teamL1: 35, teamUser: 150, salary: 1800, reward: 2200 },
+  { level: 4, teamL1: 50, teamUser: 200, salary: 2500, reward: 3000 },
+  { level: 5, teamL1: 62, teamUser: 300, salary: 4000, reward: 5000 },
+  { level: 6, teamL1: 100, teamUser: 500, salary: 6000, reward: 10000 },
+  { level: 7, teamL1: 200, teamUser: 1000, salary: 11000, reward: 30000 }
+];
+
+// Helper: Get Today Date String (YYYY-MM-DD)
+function getTodayDateStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Current Logged-In User Object
+let currentUser = null;
+
+// Banner Slide Index
+let currentBannerIdx = 0;
+const bannerImages = ['banner1.jpg', 'banner2.jpg'];
+
+// Initialize Application
+function initApp() {
+  seedDefaultData();
+
+  // Auto-fill invite code from URL parameter if available
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteParam = urlParams.get('invite');
+  if (inviteParam) {
+    const regInviteEl = document.getElementById('reg-invite');
+    if (regInviteEl) regInviteEl.value = inviteParam;
+  }
+
+  const phone = DB.getActivePhone();
+  const users = DB.getUsers();
+
+  if (phone && users[phone]) {
+    currentUser = users[phone];
+    showMainApp();
+  } else {
+    showAuthPage();
+  }
+
+  // Auto banner carousel slider
+  setInterval(rotateBanner, 4000);
+}
+
+function rotateBanner() {
+  currentBannerIdx = (currentBannerIdx + 1) % bannerImages.length;
+  const slideImg = document.getElementById('banner-slide-img');
+  const dots = document.querySelectorAll('.banner-dot');
+  if (slideImg) {
+    slideImg.src = bannerImages[currentBannerIdx];
+    dots.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === currentBannerIdx);
+    });
+  }
+}
+
+function setBannerSlide(idx) {
+  currentBannerIdx = idx;
+  const slideImg = document.getElementById('banner-slide-img');
+  const dots = document.querySelectorAll('.banner-dot');
+  if (slideImg) {
+    slideImg.src = bannerImages[currentBannerIdx];
+    dots.forEach((dot, i) => {
+      dot.classList.toggle('active', i === currentBannerIdx);
+    });
+  }
+}
+
+// Seed Demo Users & Admin if empty
+function seedDefaultData() {
+  const users = DB.getUsers();
+  if (!users['admin']) {
+    users['admin'] = {
+      phone: 'admin',
+      password: 'admin',
+      balance: 100000,
+      totalIncome: 12500,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 50000,
+      vipLevel: 5,
+      uid: '800001',
+      inviteCode: '888888',
+      referredBy: null,
+      bankCard: null,
+      isAdmin: true
+    };
+  }
+  if (!users['9876543210']) {
+    users['9876543210'] = {
+      phone: '9876543210',
+      password: '123',
+      balance: 1000,
+      totalIncome: 120,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 1000,
+      vipLevel: 1,
+      uid: '705815',
+      inviteCode: '568052',
+      referredBy: 'admin',
+      bankCard: {
+        name: 'Demo User',
+        bankAcc: '918273645012',
+        ifsc: 'SBIN0001234',
+        bankName: 'State Bank of India'
+      },
+      isAdmin: false
+    };
+  }
+  DB.setUsers(users);
+}
+
+// Save Current User Changes
+function saveUser(user) {
+  const users = DB.getUsers();
+  users[user.phone] = user;
+  DB.setUsers(users);
+  currentUser = user;
+}
+
+// Switch Bottom Nav Tabs
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+  const targetTab = document.getElementById(`tab-${tabName}`);
+  const targetNav = document.getElementById(`nav-${tabName}`);
+
+  if (targetTab) targetTab.classList.add('active');
+  if (targetNav) targetNav.classList.add('active');
+
+  // Refresh tab data
+  if (tabName === 'home') renderHomeTab();
+  if (tabName === 'team') renderTeamTab();
+  if (tabName === 'quantify') renderQuantifyTab();
+  if (tabName === 'wallet') renderWalletTab();
+  if (tabName === 'mine') renderMineTab();
+}
+
+// Show/Hide App Containers
+function showAuthPage() {
+  document.getElementById('auth-container').style.display = 'block';
+  document.getElementById('main-app-container').style.display = 'none';
+}
+
+function showMainApp() {
+  document.getElementById('auth-container').style.display = 'none';
+  document.getElementById('main-app-container').style.display = 'block';
+  switchTab('home');
+}
+
+// Auth Logic: Register
+function handleRegister(e) {
+  e.preventDefault();
+  const phone = document.getElementById('reg-phone').value.trim();
+  const password = document.getElementById('reg-password').value;
+  const confirmPassword = document.getElementById('reg-confirm-password').value;
+  const inviteCode = document.getElementById('reg-invite').value.trim();
+
+  if (!phone || phone.length < 10) {
+    alert('Please enter a valid phone number');
+    return;
+  }
+  if (!password) {
+    alert('Please enter login password');
+    return;
+  }
+  if (password !== confirmPassword) {
+    alert('Login Password and Confirm Password do not match!');
+    return;
+  }
+
+  const users = DB.getUsers();
+  if (users[phone]) {
+    alert('This Phone Number is already registered! Please login.');
+    return;
+  }
+
+  // Find inviter
+  let referrerPhone = null;
+  if (inviteCode) {
+    for (let p in users) {
+      if (users[p].inviteCode === inviteCode) {
+        referrerPhone = p;
+        break;
+      }
+    }
+  }
+
+  // Generate random UID & Invite Code
+  const uid = String(Math.floor(100000 + Math.random() * 900000));
+  const myInviteCode = String(Math.floor(100000 + Math.random() * 900000));
+
+  const newUser = {
+    phone: phone,
+    password: password,
+    balance: 0,
+    totalIncome: 0,
+    todayIncome: 0,
+    lastQuantifyDate: '',
+    lastSalaryDate: '',
+    totalRecharged: 0,
+    vipLevel: 0,
+    uid: uid,
+    inviteCode: myInviteCode,
+    referredBy: referrerPhone,
+    bankCard: null,
+    isAdmin: false
+  };
+
+  users[phone] = newUser;
+  DB.setUsers(users);
+  DB.setActivePhone(phone);
+  currentUser = newUser;
+
+  alert('Registration successful! Welcome to Extro Exchange.');
+  showMainApp();
+}
+
+// Auth Logic: Login
+function handleLogin(e) {
+  e.preventDefault();
+  const phone = document.getElementById('login-phone').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  const users = DB.getUsers();
+  if (!users[phone] || users[phone].password !== password) {
+    alert('Invalid phone number or password!');
+    return;
+  }
+
+  DB.setActivePhone(phone);
+  currentUser = users[phone];
+  alert('Login successful!');
+  showMainApp();
+}
+
+// Logout & Reset Session
+function handleLogout() {
+  if (confirm('Are you sure you want to logout?')) {
+    DB.setActivePhone('');
+    currentUser = null;
+    showAuthPage();
+  }
+}
+
+/* ================= SCREEN RENDERING ================= */
+
+// 1. HOME TAB
+function renderHomeTab() {
+  if (!currentUser) return;
+}
+
+// 2. TEAM TAB
+function renderTeamTab() {
+  if (!currentUser) return;
+  const users = DB.getUsers();
+  const teamL1 = [];
+  const teamL2 = [];
+  const teamL3 = [];
+
+  // L1
+  for (let p in users) {
+    if (users[p].referredBy === currentUser.phone) {
+      teamL1.push(users[p]);
+      // L2
+      for (let p2 in users) {
+        if (users[p2].referredBy === users[p].phone) {
+          teamL2.push(users[p2]);
+          // L3
+          for (let p3 in users) {
+            if (users[p3].referredBy === users[p2].phone) {
+              teamL3.push(users[p3]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  document.getElementById('team-count-l1').innerText = `${teamL1.length}`;
+  document.getElementById('team-count-l2').innerText = `${teamL2.length}`;
+  document.getElementById('team-count-l3').innerText = `${teamL3.length}`;
+
+  const tbody = document.getElementById('team-members-tbody');
+  tbody.innerHTML = '';
+
+  const allTeam = [...teamL1, ...teamL2, ...teamL3];
+  if (allTeam.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding:16px;">No team members yet</td></tr>`;
+    return;
+  }
+
+  allTeam.forEach(m => {
+    const maskedPhone = m.phone.substring(0, 3) + '****' + m.phone.substring(m.phone.length - 2);
+    tbody.innerHTML += `
+      <tr>
+        <td>${getTodayDateStr()}</td>
+        <td>${maskedPhone}</td>
+        <td style="color:#f5a623; font-weight:bold;">₹${(m.totalRecharged || 0).toFixed(2)}</td>
+      </tr>
+    `;
+  });
+}
+
+// 3. QUANTIFY TAB (Daily 6% Profit, Calendar Reset after 12:00 AM Midnight)
+function renderQuantifyTab() {
+  if (!currentUser) return;
+
+  const todayStr = getTodayDateStr();
+  const btn = document.getElementById('btn-start-quantify');
+  const totalIncomeEl = document.getElementById('quantify-total-income');
+  const todayIncomeEl = document.getElementById('quantify-today-income');
+
+  totalIncomeEl.innerText = `₹${(currentUser.totalIncome || 0).toFixed(2)}`;
+  
+  if ((currentUser.balance || 0) <= 0) {
+    todayIncomeEl.innerText = '₹0.00';
+    btn.disabled = false;
+    btn.innerText = 'Click Quantification (Recharge Required)';
+  } else if (currentUser.lastQuantifyDate === todayStr) {
+    todayIncomeEl.innerText = `₹${(currentUser.todayIncome || 0).toFixed(2)}`;
+    btn.disabled = true;
+    btn.innerText = 'Completed Today (Resets Midnight)';
+  } else {
+    todayIncomeEl.innerText = '₹0.00';
+    btn.disabled = false;
+    btn.innerText = 'Click Quantification';
+  }
+}
+
+// Handle Quantify Click
+function executeQuantification() {
+  if (!currentUser) return;
+
+  const currentBal = currentUser.balance || 0;
+
+  // Block quantification if user has no balance or deposit
+  if (currentBal <= 0) {
+    alert('Quantification Failed! ⚠️\nNo active deposit balance found. Please recharge (Minimum ₹700) to start daily 6% quantification!');
+    openModal('modal-recharge');
+    return;
+  }
+
+  const todayStr = getTodayDateStr();
+
+  if (currentUser.lastQuantifyDate === todayStr) {
+    alert('You have already completed quantification today! Try again after 12:00 AM midnight.');
+    return;
+  }
+
+  const btn = document.getElementById('btn-start-quantify');
+  btn.disabled = true;
+  btn.innerText = 'Quantifying... Extro AI Scan...';
+
+  setTimeout(() => {
+    // 6% daily profit based on actual deposit/balance
+    const profit = currentBal * 0.06;
+
+    currentUser.balance = (currentUser.balance || 0) + profit;
+    currentUser.todayIncome = profit;
+    currentUser.totalIncome = (currentUser.totalIncome || 0) + profit;
+    currentUser.lastQuantifyDate = todayStr;
+
+    saveUser(currentUser);
+
+    addTransaction(currentUser.phone, 'Extro AI Quantify Profit (6%)', profit, 'CREDIT');
+
+    alert(`Quantification Successful! 🎉\n6% Daily Profit Credited: +₹${profit.toFixed(2)}`);
+    renderQuantifyTab();
+  }, 1500);
+}
+
+// Active Wallet Filter State
+let currentWalletFilter = 'ALL';
+
+function setWalletFilter(filter, btnEl) {
+  currentWalletFilter = filter;
+  document.querySelectorAll('.wallet-filter-btn').forEach(btn => btn.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderWalletTab();
+}
+
+// 4. WALLET TAB
+function renderWalletTab() {
+  if (!currentUser) return;
+
+  const totalBalEl = document.getElementById('wallet-total-bal');
+  const todayIncEl = document.getElementById('wallet-today-inc');
+  const totalIncEl = document.getElementById('wallet-total-inc');
+
+  if (totalBalEl) totalBalEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+  if (todayIncEl) todayIncEl.innerText = `₹${(currentUser.todayIncome || 0).toFixed(2)}`;
+  if (totalIncEl) totalIncEl.innerText = `₹${(currentUser.totalIncome || 0).toFixed(2)}`;
+
+  // Render Filtered Transaction History
+  const historyContainer = document.getElementById('wallet-history-list');
+  if (!historyContainer) return;
+
+  const allTxs = DB.getTransactions().filter(t => t.phone === currentUser.phone);
+  let filteredTxs = [];
+
+  if (currentWalletFilter === 'ALL') {
+    filteredTxs = allTxs;
+  } else if (currentWalletFilter === 'DEPOSIT') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('recharge') || t.type.toLowerCase().includes('deposit') || t.type.toLowerCase().includes('approval'));
+  } else if (currentWalletFilter === 'WITHDRAWAL') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('withdrawal'));
+  } else if (currentWalletFilter === 'TRADE_PROFIT') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('quantify') || t.type.toLowerCase().includes('profit') || t.type.toLowerCase().includes('trade'));
+  } else if (currentWalletFilter === 'REWARD') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('referral') || t.type.toLowerCase().includes('bonus') || t.type.toLowerCase().includes('salary') || t.type.toLowerCase().includes('comm') || t.type.toLowerCase().includes('reward'));
+  }
+
+  historyContainer.innerHTML = '';
+
+  if (filteredTxs.length === 0) {
+    historyContainer.innerHTML = `
+      <div style="background:#ffffff; padding:20px; text-align:center; border-radius:10px; border:1px solid #e5e7eb; color:#888; font-size:12px;">
+        <i class="fa-solid fa-receipt" style="font-size:24px; color:#d1d5db; margin-bottom:6px;"></i><br>
+        No ${currentWalletFilter === 'ALL' ? 'transaction' : currentWalletFilter.toLowerCase().replace('_', ' ')} records found.
+      </div>`;
+    return;
+  }
+
+  filteredTxs.forEach(t => {
+    const isCredit = t.direction === 'CREDIT' || t.amount > 0;
+    historyContainer.innerHTML += `
+      <div style="background:#ffffff; padding:12px 14px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; border:1px solid #e5e7eb; box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+        <div>
+          <div style="font-weight:700; font-size:13px; color:#0b1a30;">${t.type}</div>
+          <div style="font-size:11px; color:#6b7280; margin-top:2px;">${t.date}</div>
+        </div>
+        <div style="font-weight:800; font-size:14px; color:${isCredit ? '#10b981' : '#ef4444'};">
+          ${isCredit ? '+' : ''}${parseFloat(t.amount).toFixed(2)} Rs
+        </div>
+      </div>
+    `;
+  });
+}
+
+// Handle Change Password Form Submission
+function handleChangePasswordSubmit(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const newPass = document.getElementById('change-new-pass').value;
+  const confirmPass = document.getElementById('change-confirm-pass').value;
+
+  if (!newPass || newPass.trim() === '') {
+    showToast('Please enter a valid password!');
+    return;
+  }
+
+  if (newPass !== confirmPass) {
+    showToast('New Password and Confirm Password do not match!');
+    return;
+  }
+
+  currentUser.password = newPass;
+  saveUser(currentUser);
+
+  showToast('Login Password updated successfully! ✓');
+  closeModal('modal-change-pass');
+  document.getElementById('change-new-pass').value = '';
+  document.getElementById('change-confirm-pass').value = '';
+}
+
+// 5. MINE TAB
+function renderMineTab() {
+  if (!currentUser) return;
+
+  const maskedPhone = currentUser.phone.length > 5 
+    ? currentUser.phone.substring(0, 3) + '**' + currentUser.phone.substring(currentUser.phone.length - 2)
+    : currentUser.phone;
+
+  document.getElementById('mine-user-phone').innerText = maskedPhone;
+  document.getElementById('mine-user-uid').innerText = `UID:${currentUser.uid}`;
+  document.getElementById('mine-user-vip').innerText = `VIP${currentUser.vipLevel || 0}`;
+
+  document.getElementById('mine-total-bal').innerText = `${(currentUser.balance || 0).toFixed(2)} Rs`;
+  document.getElementById('mine-today-inc').innerText = `${(currentUser.todayIncome || 0).toFixed(2)} Rs`;
+  document.getElementById('mine-total-inc').innerText = `${(currentUser.totalIncome || 0).toFixed(2)} Rs`;
+
+  const adminItem = document.getElementById('mine-admin-item');
+  if (adminItem) {
+    adminItem.style.display = (currentUser.isAdmin || currentUser.phone === 'admin') ? 'flex' : 'none';
+  }
+}
+
+/* ================= MODALS & ACTIONS ================= */
+
+function openModal(modalId) {
+  if (modalId === 'modal-withdrawal' && currentUser) {
+    const totEl = document.getElementById('withdraw-modal-tot-bal');
+    const availEl = document.getElementById('withdraw-modal-avail-bal');
+    if (totEl) totEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+    if (availEl) availEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+  }
+  document.getElementById(modalId).classList.add('active');
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId).classList.remove('active');
+}
+
+/* ================= SILKPAY LIVE GATEWAY CONFIGURATION ================= */
+const SILKPAY_CONFIG = {
+  apiToken: 'gw_a4a4a98bbf2d5f0d90bde3e0aebd2b127c027d4221096525ffc490d0ff7ad0df',
+  createUrl: 'https://api.silkpay.live/merchant/api/payin/create',
+  queryUrl: 'https://api.silkpay.live/merchant/api/payin/query',
+  statusUrl: 'https://api.silkpay.live/merchant/api/payin/status'
+};
+
+// Create SilkPay Payin Cashier Session
+async function createSilkPayOrder(amount) {
+  const merchantOrderNo = 'ORD-' + Date.now();
+  const payload = {
+    merchantOrderNo: merchantOrderNo,
+    amount: (amount || 700).toFixed(2),
+    currency: 'INR',
+    payinName: `User_${currentUser.phone}`,
+    payinPhone: currentUser.phone,
+    notifyUrl: `${window.location.origin}/api/payin-webhook`,
+    returnUrl: `${window.location.origin}`
+  };
+
+  try {
+    const response = await fetch(SILKPAY_CONFIG.createUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${SILKPAY_CONFIG.apiToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+
+    if (result && (result.code === 0 || result.code === '0') && result.data && result.data.cashierUrl) {
+      return {
+        success: true,
+        merchantOrderNo: merchantOrderNo,
+        gatewayOrderNo: result.data.gatewayOrderNo,
+        cashierUrl: result.data.cashierUrl
+      };
+    } else {
+      console.warn('SilkPay API Response:', result);
+      return {
+        success: false,
+        merchantOrderNo: merchantOrderNo,
+        message: result ? (result.msg || result.message || 'Payment initiation failed') : 'Network error'
+      };
+    }
+  } catch (err) {
+    console.error('SilkPay API Error:', err);
+    return {
+      success: false,
+      merchantOrderNo: merchantOrderNo,
+      error: err.message
+    };
+  }
+}
+
+// Query SilkPay Order Status
+async function querySilkPayStatus(orderNo) {
+  try {
+    const res = await fetch(`${SILKPAY_CONFIG.statusUrl}/${orderNo}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${SILKPAY_CONFIG.apiToken}`
+      }
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('SilkPay Query Status Error:', err);
+    return null;
+  }
+}
+
+function selectPresetAmount(amount) {
+  document.getElementById('recharge-amount-input').value = amount;
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  if (event && event.target) event.target.classList.add('active');
+}
+
+async function handleRechargeSubmit(e) {
+  e.preventDefault();
+  const amount = parseFloat(document.getElementById('recharge-amount-input').value);
+  const channel = document.querySelector('.channel-btn.active')?.innerText || 'SilkPay-UPI';
+
+  if (!amount || amount < 700) {
+    showToast('Minimum recharge amount is ₹700!');
+    return;
+  }
+
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn.innerText;
+  submitBtn.disabled = true;
+  submitBtn.innerText = 'Connecting SilkPay Gateway...';
+
+  const orderRes = await createSilkPayOrder(amount);
+
+  submitBtn.disabled = false;
+  submitBtn.innerText = originalBtnText;
+
+  if (orderRes.success && orderRes.cashierUrl) {
+    // Save Order to Local Storage DB
+    const recharges = DB.getRecharges();
+    recharges.unshift({
+      id: orderRes.merchantOrderNo,
+      phone: currentUser.phone,
+      amount: amount,
+      channel: 'SilkPay Live Gateway',
+      gatewayOrderNo: orderRes.gatewayOrderNo,
+      cashierUrl: orderRes.cashierUrl,
+      utr: orderRes.gatewayOrderNo || 'SilkPay Auto',
+      status: 'Pending',
+      date: new Date().toLocaleString()
+    });
+    DB.setRecharges(recharges);
+
+    showToast('Redirecting to SilkPay Checkout Page...');
+
+    setTimeout(() => {
+      window.location.href = orderRes.cashierUrl;
+    }, 800);
+  } else {
+    // Fallback: If CORS or network issue, prompt for UTR reference
+    const utr = prompt(`SilkPay Live Order Generated: ${orderRes.merchantOrderNo}\nAmount: ₹${amount}\n\nPlease enter UTR / Transaction Reference No after completing payment:`);
+    if (!utr || utr.trim().length < 6) {
+      showToast('Valid UTR / Transaction Reference is required.');
+      return;
+    }
+
+    const recharges = DB.getRecharges();
+    recharges.unshift({
+      id: orderRes.merchantOrderNo,
+      phone: currentUser.phone,
+      amount: amount,
+      channel: channel + ' (SilkPay)',
+      utr: utr.trim(),
+      status: 'Pending',
+      date: new Date().toLocaleString()
+    });
+    DB.setRecharges(recharges);
+
+    showToast('Recharge request submitted successfully!');
+    closeModal('modal-recharge');
+    renderWalletTab();
+  }
+}
+
+function handleWithdrawalSubmit(e) {
+  e.preventDefault();
+
+  if (!currentUser.bankCard) {
+    alert('Please bind your Bank Card before requesting a withdrawal!');
+    closeModal('modal-withdrawal');
+    openModal('modal-bank');
+    return;
+  }
+
+  const amount = parseFloat(document.getElementById('withdraw-amount-input').value);
+  const confirmPassword = document.getElementById('withdraw-password-input').value;
+
+  if (confirmPassword !== currentUser.password) {
+    alert('Incorrect login password!');
+    return;
+  }
+
+  if (!amount || amount < 300) {
+    alert('Minimum withdrawal amount is ₹300!');
+    return;
+  }
+
+  if (amount > currentUser.balance) {
+    alert('Insufficient balance for withdrawal!');
+    return;
+  }
+
+  const tax = amount * 0.20;
+  const netAmount = amount - tax;
+
+  if (confirm(`Withdrawal Details:\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount}\n\nProceed to withdraw?`)) {
+    currentUser.balance -= amount;
+    saveUser(currentUser);
+
+    const withdrawals = DB.getWithdrawals();
+    const wReq = {
+      id: 'W' + Date.now(),
+      phone: currentUser.phone,
+      amount: amount,
+      tax: tax,
+      netAmount: netAmount,
+      bank: currentUser.bankCard,
+      status: 'Pending',
+      date: new Date().toLocaleString()
+    };
+
+    withdrawals.unshift(wReq);
+    DB.setWithdrawals(withdrawals);
+
+    addTransaction(currentUser.phone, 'Withdrawal Request', -amount, 'DEBIT');
+
+    alert(`Withdrawal request submitted! Net ₹${netAmount.toFixed(2)} will be transferred after Bank processing.`);
+    closeModal('modal-withdrawal');
+    renderWalletTab();
+  }
+}
+
+function handleBankCardSubmit(e) {
+  e.preventDefault();
+  const name = document.getElementById('bank-name-input').value.trim();
+  const bankAcc = document.getElementById('bank-acc-input').value.trim();
+  const ifsc = document.getElementById('bank-ifsc-input').value.trim();
+
+  if (!name || !bankAcc || !ifsc) {
+    alert('Please fill in all bank details.');
+    return;
+  }
+
+  currentUser.bankCard = {
+    name: name,
+    bankAcc: bankAcc,
+    ifsc: ifsc,
+    bankName: 'Bank Account'
+  };
+
+  saveUser(currentUser);
+  alert('Bank Card bound successfully!');
+  closeModal('modal-bank');
+}
+
+function claimVipSalary() {
+  if (!currentUser) return;
+  const d = new Date();
+  const currentHour = d.getHours();
+  const todayStr = getTodayDateStr();
+
+  if (currentHour < 11) {
+    alert('Extro VIP Salary time is 11:00 AM / 12:00 PM daily. Please check back after 11 AM.');
+    return;
+  }
+
+  if (currentUser.lastSalaryDate === todayStr) {
+    alert('You have already claimed today\'s VIP Salary!');
+    return;
+  }
+
+  const vipInfo = VIP_CONFIG.find(v => v.level === currentUser.vipLevel) || VIP_CONFIG[0];
+  if (vipInfo.salary === 0) {
+    alert('Your current VIP level has ₹0 daily salary. Build your team to upgrade VIP Level!');
+    return;
+  }
+
+  currentUser.balance += vipInfo.salary;
+  currentUser.totalIncome += vipInfo.salary;
+  currentUser.lastSalaryDate = todayStr;
+  saveUser(currentUser);
+
+  addTransaction(currentUser.phone, `Extro VIP ${currentUser.vipLevel} Daily Salary`, vipInfo.salary, 'CREDIT');
+
+  alert(`Extro VIP ${currentUser.vipLevel} Daily Salary of ₹${vipInfo.salary} credited successfully! 🎉`);
+  renderWalletTab();
+}
+
+function addTransaction(phone, type, amount, direction) {
+  const txs = DB.getTransactions();
+  txs.unshift({
+    phone: phone,
+    type: type,
+    amount: amount,
+    direction: direction,
+    date: new Date().toLocaleString()
+  });
+  DB.setTransactions(txs);
+}
+
+function renderFundingRecords() {
+  const txs = DB.getTransactions().filter(t => t.phone === currentUser.phone);
+  const container = document.getElementById('funding-records-list');
+  container.innerHTML = '';
+
+  if (txs.length === 0) {
+    container.innerHTML = `<p style="text-align:center; padding:20px; color:#888;">No transaction history found.</p>`;
+    return;
+  }
+
+  txs.forEach(t => {
+    const isCredit = t.direction === 'CREDIT' || t.amount > 0;
+    container.innerHTML += `
+      <div style="background:#fff; padding:12px; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; box-shadow: 0 2px 6px rgba(0,0,0,0.05);">
+        <div>
+          <div style="font-weight:700; font-size:13px; color:#222;">${t.type}</div>
+          <div style="font-size:11px; color:#888; margin-top:2px;">${t.date}</div>
+        </div>
+        <div style="font-weight:800; font-size:14px; color:${isCredit ? '#10b981' : '#ef4444'};">
+          ${isCredit ? '+' : ''}${parseFloat(t.amount).toFixed(2)} Rs
+        </div>
+      </div>
+    `;
+  });
+}
+
+// Toast Notification Helper
+function showToast(msg) {
+  const toast = document.getElementById('toast-container');
+  const toastMsg = document.getElementById('toast-msg');
+  if (!toast || !toastMsg) return;
+
+  toastMsg.innerText = msg;
+  toast.classList.add('show');
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 2200);
+}
+
+// Open Professional Share & Referral Modal
+function openShareModal() {
+  if (!currentUser) return;
+  const inviteCode = currentUser.inviteCode || '568052';
+  const inviteLink = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}`;
+
+  document.getElementById('share-modal-code').value = inviteCode;
+  document.getElementById('share-modal-link').value = inviteLink;
+
+  openModal('modal-share');
+}
+
+// Copy Text from Input Box
+function copyTextFromInput(inputId, labelName) {
+  const inputEl = document.getElementById(inputId);
+  if (!inputEl) return;
+
+  inputEl.select();
+  inputEl.setSelectionRange(0, 99999);
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(inputEl.value).then(() => {
+      showToast(`${labelName} copied successfully! ✓`);
+    }).catch(() => {
+      document.execCommand('copy');
+      showToast(`${labelName} copied successfully! ✓`);
+    });
+  } else {
+    document.execCommand('copy');
+    showToast(`${labelName} copied successfully! ✓`);
+  }
+}
+
+// Copy Full Invitation Message
+function copyFullInviteMessage() {
+  if (!currentUser) return;
+  const inviteCode = currentUser.inviteCode || '568052';
+  const inviteLink = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}`;
+  const fullMsg = `🌟 Join Extro Exchange - AI Quantitative Platform! 🌟\n\n📈 Earn 6% Daily Compounding Profits!\n💰 Instant 10% Referral Bonus on Deposits!\n\n👇 Register now using my link:\n${inviteLink}\n\nInvitation Code: ${inviteCode}`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(fullMsg).then(() => {
+      showToast(`Full Invitation Message copied! ✓`);
+    }).catch(() => {
+      showToast(`Full Invitation Message copied! ✓`);
+    });
+  } else {
+    showToast(`Full Invitation Message copied! ✓`);
+  }
+}
+
+function copyInviteLink() {
+  openShareModal();
+}
+
+/* ================= ADMIN PANEL LOGIC ================= */
+
+function openAdminPanel() {
+  const users = DB.getUsers();
+  const recharges = DB.getRecharges();
+  const withdrawals = DB.getWithdrawals();
+
+  renderAdminRecharges(recharges);
+  renderAdminWithdrawals(withdrawals);
+  renderAdminUsers(users);
+
+  openModal('modal-admin');
+}
+
+function renderAdminRecharges(recharges) {
+  const tbody = document.getElementById('admin-recharges-tbody');
+  tbody.innerHTML = '';
+
+  if (recharges.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No recharge requests.</td></tr>`;
+    return;
+  }
+
+  recharges.forEach(r => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${r.phone}<br><small style="color:#888">${r.date}</small></td>
+        <td style="font-weight:bold; color:#f5a623;">₹${r.amount}</td>
+        <td><small>${r.utr}</small></td>
+        <td><span class="badge-status status-${r.status.toLowerCase()}">${r.status}</span></td>
+        <td>
+          ${r.status === 'Pending' ? `
+            <button onclick="adminApproveRecharge('${r.id}')" style="background:#10b981; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer;">Approve</button>
+            <button onclick="adminRejectRecharge('${r.id}')" style="background:#ef4444; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer; margin-left:4px;">Reject</button>
+          ` : 'Done'}
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function adminApproveRecharge(rechargeId) {
+  const recharges = DB.getRecharges();
+  const req = recharges.find(r => r.id === rechargeId);
+  if (!req || req.status !== 'Pending') return;
+
+  req.status = 'Complete';
+  DB.setRecharges(recharges);
+
+  const users = DB.getUsers();
+  const user = users[req.phone];
+  if (user) {
+    user.balance = (user.balance || 0) + req.amount;
+    user.totalRecharged = (user.totalRecharged || 0) + req.amount;
+
+    if (user.referredBy && users[user.referredBy]) {
+      const inviter = users[user.referredBy];
+      const comm = req.amount * 0.10;
+      inviter.balance = (inviter.balance || 0) + comm;
+      inviter.totalIncome = (inviter.totalIncome || 0) + comm;
+
+      addTransaction(inviter.phone, `10% Referral Comm from ${user.phone}`, comm, 'CREDIT');
+    }
+
+    DB.setUsers(users);
+    addTransaction(user.phone, 'Recharge Approval', req.amount, 'CREDIT');
+  }
+
+  alert(`Recharge ₹${req.amount} approved! 10% Referral Bonus credited if inviter exists.`);
+  openAdminPanel();
+}
+
+function adminRejectRecharge(rechargeId) {
+  const recharges = DB.getRecharges();
+  const req = recharges.find(r => r.id === rechargeId);
+  if (!req) return;
+
+  req.status = 'Rejected';
+  DB.setRecharges(recharges);
+  alert('Recharge request rejected.');
+  openAdminPanel();
+}
+
+function renderAdminWithdrawals(withdrawals) {
+  const container = document.getElementById('admin-withdrawals-list');
+  container.innerHTML = '';
+
+  if (withdrawals.length === 0) {
+    container.innerHTML = `<p style="text-align:center; padding:16px;">No withdrawal requests found.</p>`;
+    return;
+  }
+
+  withdrawals.forEach(w => {
+    container.innerHTML += `
+      <div style="background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px; margin-bottom:10px; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+          <span style="font-weight:bold;">User: ${w.phone}</span>
+          <span class="badge-status status-${w.status.toLowerCase().replace(' ', '')}">${w.status}</span>
+        </div>
+        <div>Gross Amount: <b>₹${w.amount}</b> | Tax 20%: <b>₹${w.tax}</b> | Net Payable: <b style="color:#10b981;">₹${w.netAmount}</b></div>
+        <div style="color:#666; font-size:11px; margin-top:4px;">
+          Bank: ${w.bank ? `${w.bank.name} | Acc: ${w.bank.bankAcc} | IFSC: ${w.bank.ifsc}` : 'Not Bound'}
+        </div>
+        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+          <button onclick="setWithdrawalStatus('${w.id}', 'Pending')" style="background:#f59e0b; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Pending</button>
+          <button onclick="setWithdrawalStatus('${w.id}', 'Bank processing')" style="background:#3b82f6; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Bank processing</button>
+          <button onclick="setWithdrawalStatus('${w.id}', 'Complete')" style="background:#10b981; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Complete</button>
+          <button onclick="adminRejectWithdrawal('${w.id}')" style="background:#ef4444; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">Reject & Refund</button>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function setWithdrawalStatus(wId, newStatus) {
+  const withdrawals = DB.getWithdrawals();
+  const w = withdrawals.find(item => item.id === wId);
+  if (w) {
+    w.status = newStatus;
+    DB.setWithdrawals(withdrawals);
+    alert(`Withdrawal status updated to: ${newStatus}`);
+    openAdminPanel();
+  }
+}
+
+function adminRejectWithdrawal(wId) {
+  const withdrawals = DB.getWithdrawals();
+  const w = withdrawals.find(item => item.id === wId);
+  if (w && w.status !== 'Rejected') {
+    w.status = 'Rejected';
+    DB.setWithdrawals(withdrawals);
+
+    const users = DB.getUsers();
+    if (users[w.phone]) {
+      users[w.phone].balance += w.amount;
+      DB.setUsers(users);
+      addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
+    }
+
+    alert('Withdrawal rejected & balance refunded to user.');
+    openAdminPanel();
+  }
+}
+
+function adminAdjustUserBalance() {
+  const phone = prompt('Enter User Phone Number:');
+  const users = DB.getUsers();
+  if (!phone || !users[phone]) {
+    alert('User not found!');
+    return;
+  }
+
+  const action = prompt('Enter Action:\n1 = Add Balance/Bonus\n2 = Remove Balance/Bonus\n3 = Add Salary');
+  const amount = parseFloat(prompt('Enter Amount in ₹:'));
+
+  if (isNaN(amount) || amount <= 0) {
+    alert('Invalid amount');
+    return;
+  }
+
+  if (action === '1') {
+    users[phone].balance += amount;
+    addTransaction(phone, 'Admin Bonus/Credit', amount, 'CREDIT');
+    alert(`Added ₹${amount} to ${phone}`);
+  } else if (action === '2') {
+    users[phone].balance = Math.max(0, users[phone].balance - amount);
+    addTransaction(phone, 'Admin Debit', -amount, 'DEBIT');
+    alert(`Removed ₹${amount} from ${phone}`);
+  } else if (action === '3') {
+    users[phone].balance += amount;
+    users[phone].totalIncome += amount;
+    addTransaction(phone, 'Admin Salary Credit', amount, 'CREDIT');
+    alert(`Added Salary ₹${amount} to ${phone}`);
+  }
+
+  DB.setUsers(users);
+  openAdminPanel();
+}
+
+function adminRunAutoSalary() {
+  const users = DB.getUsers();
+  const todayStr = getTodayDateStr();
+  let count = 0;
+
+  for (let phone in users) {
+    const u = users[phone];
+    if (u.vipLevel > 0) {
+      const vip = VIP_CONFIG.find(v => v.level === u.vipLevel);
+      if (vip && vip.salary > 0 && u.lastSalaryDate !== todayStr) {
+        u.balance += vip.salary;
+        u.totalIncome += vip.salary;
+        u.lastSalaryDate = todayStr;
+        addTransaction(u.phone, `Auto VIP ${u.vipLevel} Daily Salary`, vip.salary, 'CREDIT');
+        count++;
+      }
+    }
+  }
+
+  DB.setUsers(users);
+  alert(`Auto Salary Run Complete! Distributed salary to ${count} VIP users for today.`);
+}
+
+function renderAdminUsers(users) {
+  const container = document.getElementById('admin-users-list');
+  container.innerHTML = '';
+  for (let phone in users) {
+    const u = users[phone];
+    container.innerHTML += `
+      <div style="background:#fff; border-bottom:1px solid #f0f0f0; padding:8px 12px; font-size:12px; display:flex; justify-content:space-between;">
+        <div><b>${u.phone}</b> (VIP${u.vipLevel})</div>
+        <div>Bal: <b style="color:#f5a623;">₹${(u.balance || 0).toFixed(2)}</b></div>
+      </div>
+    `;
+  }
+}
+
+// Projection modal dynamic view
+function showProjectionModal(amount) {
+  const imgMap = {
+    '10000': 'projection_10k.jpg',
+    '30000': 'projection_30k.jpg',
+    '50000': 'projection_50k.jpg'
+  };
+  const imgPath = imgMap[amount] || 'projection_10k.jpg';
+  document.getElementById('projection-modal-img').src = imgPath;
+  document.getElementById('projection-capital-title').innerText = `Starting Capital: ₹${Number(amount).toLocaleString()}`;
+  openModal('modal-projection');
+}
+
+// Initialize on DOM Ready
+document.addEventListener('DOMContentLoaded', initApp);
