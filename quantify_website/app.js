@@ -45,6 +45,15 @@ const bannerImages = ['banner1.jpg', 'banner2.jpg'];
 // Initialize Application
 function initApp() {
   seedDefaultData();
+
+  // Auto-fill invite code from URL parameter if available
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteParam = urlParams.get('invite');
+  if (inviteParam) {
+    const regInviteEl = document.getElementById('reg-invite');
+    if (regInviteEl) regInviteEl.value = inviteParam;
+  }
+
   const phone = DB.getActivePhone();
   const users = DB.getUsers();
 
@@ -298,9 +307,9 @@ function renderTeamTab() {
     }
   }
 
-  document.getElementById('team-count-l1').innerText = `${teamL1.length}/5`;
-  document.getElementById('team-count-l2').innerText = `${teamL2.length}/1`;
-  document.getElementById('team-count-l3').innerText = `${teamL3.length}/7`;
+  document.getElementById('team-count-l1').innerText = `${teamL1.length}`;
+  document.getElementById('team-count-l2').innerText = `${teamL2.length}`;
+  document.getElementById('team-count-l3').innerText = `${teamL3.length}`;
 
   const tbody = document.getElementById('team-members-tbody');
   tbody.innerHTML = '';
@@ -391,14 +400,99 @@ function executeQuantification() {
   }, 1500);
 }
 
+// Active Wallet Filter State
+let currentWalletFilter = 'ALL';
+
+function setWalletFilter(filter, btnEl) {
+  currentWalletFilter = filter;
+  document.querySelectorAll('.wallet-filter-btn').forEach(btn => btn.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderWalletTab();
+}
+
 // 4. WALLET TAB
 function renderWalletTab() {
   if (!currentUser) return;
 
-  document.getElementById('wallet-total-bal').innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
-  document.getElementById('wallet-avail-bal').innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
-  document.getElementById('wallet-today-inc').innerText = `₹${(currentUser.todayIncome || 0).toFixed(2)}`;
-  document.getElementById('wallet-total-inc').innerText = `₹${(currentUser.totalIncome || 0).toFixed(2)}`;
+  const totalBalEl = document.getElementById('wallet-total-bal');
+  const todayIncEl = document.getElementById('wallet-today-inc');
+  const totalIncEl = document.getElementById('wallet-total-inc');
+
+  if (totalBalEl) totalBalEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+  if (todayIncEl) todayIncEl.innerText = `₹${(currentUser.todayIncome || 0).toFixed(2)}`;
+  if (totalIncEl) totalIncEl.innerText = `₹${(currentUser.totalIncome || 0).toFixed(2)}`;
+
+  // Render Filtered Transaction History
+  const historyContainer = document.getElementById('wallet-history-list');
+  if (!historyContainer) return;
+
+  const allTxs = DB.getTransactions().filter(t => t.phone === currentUser.phone);
+  let filteredTxs = [];
+
+  if (currentWalletFilter === 'ALL') {
+    filteredTxs = allTxs;
+  } else if (currentWalletFilter === 'DEPOSIT') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('recharge') || t.type.toLowerCase().includes('deposit') || t.type.toLowerCase().includes('approval'));
+  } else if (currentWalletFilter === 'WITHDRAWAL') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('withdrawal'));
+  } else if (currentWalletFilter === 'TRADE_PROFIT') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('quantify') || t.type.toLowerCase().includes('profit') || t.type.toLowerCase().includes('trade'));
+  } else if (currentWalletFilter === 'REWARD') {
+    filteredTxs = allTxs.filter(t => t.type.toLowerCase().includes('referral') || t.type.toLowerCase().includes('bonus') || t.type.toLowerCase().includes('salary') || t.type.toLowerCase().includes('comm') || t.type.toLowerCase().includes('reward'));
+  }
+
+  historyContainer.innerHTML = '';
+
+  if (filteredTxs.length === 0) {
+    historyContainer.innerHTML = `
+      <div style="background:#ffffff; padding:20px; text-align:center; border-radius:10px; border:1px solid #e5e7eb; color:#888; font-size:12px;">
+        <i class="fa-solid fa-receipt" style="font-size:24px; color:#d1d5db; margin-bottom:6px;"></i><br>
+        No ${currentWalletFilter === 'ALL' ? 'transaction' : currentWalletFilter.toLowerCase().replace('_', ' ')} records found.
+      </div>`;
+    return;
+  }
+
+  filteredTxs.forEach(t => {
+    const isCredit = t.direction === 'CREDIT' || t.amount > 0;
+    historyContainer.innerHTML += `
+      <div style="background:#ffffff; padding:12px 14px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; border:1px solid #e5e7eb; box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+        <div>
+          <div style="font-weight:700; font-size:13px; color:#0b1a30;">${t.type}</div>
+          <div style="font-size:11px; color:#6b7280; margin-top:2px;">${t.date}</div>
+        </div>
+        <div style="font-weight:800; font-size:14px; color:${isCredit ? '#10b981' : '#ef4444'};">
+          ${isCredit ? '+' : ''}${parseFloat(t.amount).toFixed(2)} Rs
+        </div>
+      </div>
+    `;
+  });
+}
+
+// Handle Change Password Form Submission
+function handleChangePasswordSubmit(e) {
+  e.preventDefault();
+  if (!currentUser) return;
+
+  const newPass = document.getElementById('change-new-pass').value;
+  const confirmPass = document.getElementById('change-confirm-pass').value;
+
+  if (!newPass || newPass.trim() === '') {
+    showToast('Please enter a valid password!');
+    return;
+  }
+
+  if (newPass !== confirmPass) {
+    showToast('New Password and Confirm Password do not match!');
+    return;
+  }
+
+  currentUser.password = newPass;
+  saveUser(currentUser);
+
+  showToast('Login Password updated successfully! ✓');
+  closeModal('modal-change-pass');
+  document.getElementById('change-new-pass').value = '';
+  document.getElementById('change-confirm-pass').value = '';
 }
 
 // 5. MINE TAB
@@ -421,6 +515,12 @@ function renderMineTab() {
 /* ================= MODALS & ACTIONS ================= */
 
 function openModal(modalId) {
+  if (modalId === 'modal-withdrawal' && currentUser) {
+    const totEl = document.getElementById('withdraw-modal-tot-bal');
+    const availEl = document.getElementById('withdraw-modal-avail-bal');
+    if (totEl) totEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+    if (availEl) availEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+  }
   document.getElementById(modalId).classList.add('active');
 }
 

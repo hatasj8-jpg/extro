@@ -52,7 +52,7 @@
           </div>
           <div class="form-group" style="text-align: left;">
             <label class="form-label">Invitation Code</label>
-            <input type="text" id="reg-invite" class="form-control" placeholder="Invitation code" value="568052">
+            <input type="text" id="reg-invite" class="form-control" placeholder="Invitation code">
           </div>
           <button type="submit" class="btn-primary-yellow" style="margin-top: 15px;">Register</button>
           <button type="button" class="btn-secondary-yellow" onclick="document.getElementById('auth-reg-box').style.display='none'; document.getElementById('auth-login-box').style.display='block';">Back to Log in</button>
@@ -190,15 +190,15 @@
         <div class="team-tabs">
           <div class="team-tab-btn active">
             <div class="team-level-name">Team A (L1)</div>
-            <div id="team-count-l1" class="team-level-count">0/5</div>
+            <div id="team-count-l1" class="team-level-count">0</div>
           </div>
           <div class="team-tab-btn">
             <div class="team-level-name">Team B (L2)</div>
-            <div id="team-count-l2" class="team-level-count">0/1</div>
+            <div id="team-count-l2" class="team-level-count">0</div>
           </div>
           <div class="team-tab-btn">
             <div class="team-level-name">Team C (L3)</div>
-            <div id="team-count-l3" class="team-level-count">0/7</div>
+            <div id="team-count-l3" class="team-level-count">0</div>
           </div>
         </div>
 
@@ -289,21 +289,20 @@
           </button>
         </div>
 
-        <!-- Wallet Options List -->
-        <div class="menu-list-card">
-          <div class="menu-list-item" onclick="openModal('modal-bank')">
-            <div class="menu-item-left">
-              <i class="fa-solid fa-credit-card menu-item-icon"></i> Bank Card Binding
-            </div>
-            <i class="fa-solid fa-chevron-right arrow-right"></i>
-          </div>
-          <div class="menu-list-item" onclick="renderFundingRecords(); openModal('modal-records');">
-            <div class="menu-item-left">
-              <i class="fa-solid fa-receipt menu-item-icon"></i> Funding Records
-            </div>
-            <i class="fa-solid fa-chevron-right arrow-right"></i>
-          </div>
+        <!-- Transaction History Filter Menu -->
+        <div class="section-title" style="margin-top: 20px; margin-bottom: 10px;">
+          <span><i class="fa-solid fa-list-check" style="color:#f5a623;"></i> Transaction Details</span>
         </div>
+
+        <div class="wallet-filter-bar">
+          <button class="wallet-filter-btn active" onclick="setWalletFilter('ALL', this)">All</button>
+          <button class="wallet-filter-btn" onclick="setWalletFilter('DEPOSIT', this)">Deposit</button>
+          <button class="wallet-filter-btn" onclick="setWalletFilter('WITHDRAWAL', this)">Withdrawal</button>
+          <button class="wallet-filter-btn" onclick="setWalletFilter('TRADE_PROFIT', this)">Trade Profit</button>
+          <button class="wallet-filter-btn" onclick="setWalletFilter('REWARD', this)">Reward</button>
+        </div>
+
+        <div id="wallet-history-list" style="margin-top: 12px;"></div>
       </div>
 
       <!-- TAB 5: MINE -->
@@ -357,7 +356,7 @@
             </div>
             <i class="fa-solid fa-chevron-right arrow-right"></i>
           </div>
-          <div class="menu-list-item" onclick="alert('Password feature available in next update')">
+          <div class="menu-list-item" onclick="openModal('modal-change-pass')">
             <div class="menu-item-left">
               <i class="fa-solid fa-lock menu-item-icon"></i> Change login password
             </div>
@@ -586,14 +585,56 @@
 
   <!-- MODAL 7: INTRODUCTION -->
   <div id="modal-intro" class="modal-overlay">
-    <div class="modal-body">
+    <div class="modal-body" style="background-color: #ffffff;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="font-size:18px;">Extro Exchange Introduction</h3>
-        <button onclick="closeModal('modal-intro')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30;">Extro Exchange Introduction</h3>
+        <button onclick="closeModal('modal-intro')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
       </div>
-      <p style="font-size:13px; line-height:1.6; color:#444;">
-        Extro Exchange is an industry-benchmark AI quantitative trading platform committed to creating maximum value for users with 6% daily compounding yield. Secure • Fast • Reliable.
-      </p>
+
+      <div style="text-align:center; margin-bottom:16px;">
+        <img src="logo_full.png" alt="Extro Exchange" style="width:70px; height:auto; margin-bottom:8px;">
+        <div style="font-size:16px; font-weight:800; color:#0b1a30;">Extro Exchange Platform Information</div>
+        <p style="font-size:11px; color:#f5a623; font-weight:700;">Secure • Fast • Reliable AI Quant Platform</p>
+      </div>
+
+      <div style="font-size:12px; line-height:1.6; color:#374151; background:#f9fafb; padding:14px; border-radius:10px; border:1px solid #e5e7eb; margin-bottom:12px;">
+        <p style="margin-bottom:10px;"><b>🏦 Platform Overview:</b><br>
+        Extro Exchange is an industry-leading AI quantitative crypto platform engineered to deliver steady, automated daily trading yield to worldwide members.</p>
+        
+        <p style="margin-bottom:10px;"><b>⚡ 6% Daily Compounding Engine:</b><br>
+        Our proprietary high-frequency AI algorithms execute low-risk arbitrage orders across top exchanges (BTC, ETH, BNB, SOL) in milliseconds, guaranteeing a daily yield rate of 6%.</p>
+
+        <p style="margin-bottom:10px;"><b>💳 Deposits & Withdrawals:</b><br>
+        - Minimum Recharge: ₹700 (Instant credit via SilkPay Gateway)<br>
+        - Minimum Withdrawal: ₹300 (Mon-Fri 7 AM - 8 AM, 20% Tax)</p>
+
+        <p style="margin-bottom:0;"><b>🎁 Referral & VIP Commission:</b><br>
+        Earn 10% instant deposit bonus on all Level 1 friends, plus up to ₹11,000 daily salary rewards as your team expands!</p>
+      </div>
+
+      <button class="btn-primary-yellow" onclick="closeModal('modal-intro')">Got It</button>
+    </div>
+  </div>
+
+  <!-- MODAL 10: CHANGE LOGIN PASSWORD -->
+  <div id="modal-change-pass" class="modal-overlay">
+    <div class="modal-body" style="background-color: #ffffff;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30;">Change Login Password</h3>
+        <button onclick="closeModal('modal-change-pass')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
+      </div>
+
+      <form onsubmit="handleChangePasswordSubmit(event)">
+        <div class="form-group" style="text-align: left;">
+          <label class="form-label">New Password</label>
+          <input type="password" id="change-new-pass" class="form-control" placeholder="Enter new login password" required>
+        </div>
+        <div class="form-group" style="text-align: left; margin-top: 12px;">
+          <label class="form-label">Confirm Password</label>
+          <input type="password" id="change-confirm-pass" class="form-control" placeholder="Confirm new login password" required>
+        </div>
+        <button type="submit" class="btn-primary-yellow" style="margin-top: 18px;">Update Password</button>
+      </form>
     </div>
   </div>
 
