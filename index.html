@@ -749,6 +749,79 @@
     </div>
   </div>
 
+  <!-- MODAL 13: SILKPAY LIVE CASHIER / QR CODE GATEWAY -->
+  <div id="modal-payin-cashier" class="modal-overlay">
+    <div class="modal-body" style="background-color: #ffffff; max-width: 420px; text-align: center;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f0; padding-bottom:12px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <img src="logo.png" style="height:24px;" alt="SilkPay Logo">
+          <span style="font-size:16px; font-weight:800; color:#0b1a30;">SilkPay Live Gateway</span>
+        </div>
+        <button onclick="closeModal('modal-payin-cashier')" style="background:none; border:none; font-size:22px; cursor:pointer; color:#6b7280;">&times;</button>
+      </div>
+
+      <!-- Amount Header -->
+      <div style="background:linear-gradient(135deg, #0b1a30, #1e3a8a); color:#ffffff; border-radius:12px; padding:16px; margin-bottom:16px; text-align:center;">
+        <div style="font-size:12px; opacity:0.8; text-transform:uppercase; letter-spacing:0.5px;">Payin Amount</div>
+        <div id="cashier-pay-amount" style="font-size:32px; font-weight:900; color:#f5a623; margin:4px 0;">₹700.00</div>
+        <div style="font-size:11px; opacity:0.85; display:flex; justify-content:center; gap:12px;">
+          <span>Order: <b id="cashier-order-id">ORD-1796123456</b></span>
+          <span>•</span>
+          <span style="color:#fbbf24;"><i class="fa-solid fa-clock"></i> <span id="cashier-timer">14:59</span></span>
+        </div>
+      </div>
+
+      <!-- QR Code Section -->
+      <div style="background:#ffffff; border:2px dashed #f5a623; border-radius:12px; padding:16px; margin-bottom:16px;">
+        <div style="font-size:13px; font-weight:700; color:#0b1a30; margin-bottom:8px;">Scan UPI QR Code to Pay</div>
+        <div style="display:flex; justify-content:center; align-items:center; margin:10px 0;">
+          <img id="cashier-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=upi%3A%2F%2Fpay" style="width:200px; height:200px; border-radius:8px; border:1px solid #e5e7eb; padding:8px; background:#fff;" alt="UPI QR Code">
+        </div>
+        <div style="font-size:11px; color:#6b7280; display:flex; justify-content:center; align-items:center; gap:8px; margin-top:6px;">
+          <span><i class="fa-solid fa-bolt" style="color:#f5a623;"></i> Auto QR Enabled</span>
+          <span>•</span>
+          <span>Paytm, GPay, PhonePe, BHIM</span>
+        </div>
+      </div>
+
+      <!-- UPI ID Copy Box -->
+      <div style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:10px 14px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
+        <div style="text-align:left;">
+          <div style="font-size:10px; color:#6b7280; font-weight:700;">UPI VPA ID</div>
+          <div id="cashier-vpa-id" style="font-size:13px; font-weight:800; color:#0b1a30; word-break:break-all;">silkpay.merchant@ybl</div>
+        </div>
+        <button type="button" class="badge-copy" onclick="copyCashierUPI()" style="background:#f5a623; color:#0b1a30; font-weight:700; padding:6px 12px; border-radius:6px; cursor:pointer;">Copy UPI</button>
+      </div>
+
+      <!-- UPI Direct Intent Buttons -->
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:16px;">
+        <a id="cashier-link-phonepe" href="#" class="btn-primary-yellow" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 4px; font-size:11px; background:#5f259f; color:#fff; text-decoration:none; border-radius:8px;">
+          <i class="fa-solid fa-mobile-screen-button" style="font-size:16px; margin-bottom:2px;"></i> PhonePe
+        </a>
+        <a id="cashier-link-gpay" href="#" class="btn-primary-yellow" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 4px; font-size:11px; background:#1a73e8; color:#fff; text-decoration:none; border-radius:8px;">
+          <i class="fa-brands fa-google-pay" style="font-size:18px; margin-bottom:2px;"></i> Google Pay
+        </a>
+        <a id="cashier-link-paytm" href="#" class="btn-primary-yellow" style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 4px; font-size:11px; background:#002e6e; color:#fff; text-decoration:none; border-radius:8px;">
+          <i class="fa-solid fa-wallet" style="font-size:16px; margin-bottom:2px;"></i> Paytm
+        </a>
+      </div>
+
+      <!-- UTR Verification Box -->
+      <div style="background:#fff8e7; border:1px solid #f5a623; border-radius:10px; padding:12px; text-align:left;">
+        <label style="font-size:12px; font-weight:800; color:#0b1a30; display:block; margin-bottom:4px;">
+          Enter 12-Digit UTR / Transaction Ref No:
+        </label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="cashier-utr-input" class="form-control" placeholder="e.g. 435109823412" maxlength="20" style="font-size:13px; font-weight:700; text-transform:uppercase;">
+          <button type="button" onclick="submitCashierUTR()" class="btn-primary-yellow" style="width:auto; padding:0 16px; font-weight:800; white-space:nowrap; cursor:pointer;">Submit</button>
+        </div>
+        <div style="font-size:10px; color:#6b7280; margin-top:6px;">
+          *After paying in your UPI app, copy the 12-digit Ref/UTR number and paste it above to submit your recharge.
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 8: FULL ADMIN PANEL -->
   <div id="modal-admin" class="modal-overlay">
     <div class="modal-body" style="max-height:95vh;">
