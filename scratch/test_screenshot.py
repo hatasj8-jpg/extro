@@ -18,10 +18,8 @@ def run_test():
         browser = p.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 412, "height": 915})
 
-        # Handle dialogs automatically
         page.on("dialog", lambda dialog: (print(f"Dialog text: {dialog.message}", flush=True), dialog.accept()))
 
-        # Set localStorage user in page before load
         page.add_init_script("""
             localStorage.setItem('extro_current_user', '9876543210');
             localStorage.setItem('extro_users', JSON.stringify({
@@ -41,22 +39,22 @@ def run_test():
         page.goto(url)
         page.wait_for_timeout(1500)
 
-        # Open Recharge Modal
         print("Opening Recharge Modal...", flush=True)
         page.evaluate("openModal('modal-recharge')")
         page.wait_for_timeout(1000)
 
-        # Take screenshot 1: Recharge modal
         page.screenshot(path=screenshot1_path)
         print(f"Saved Screenshot 1: {screenshot1_path}", flush=True)
 
-        # Fill amount ₹700 and submit via click
         print("Submitting recharge form for ₹700...", flush=True)
         page.fill("#recharge-amount-input", "700")
+        
+        # Click submit and wait for navigation or timeout
         page.click("#modal-recharge button[type='submit']")
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(4000)
 
-        # Take screenshot 2: Cashier modal
+        print("Current page URL after submit:", page.url, flush=True)
+
         page.screenshot(path=screenshot2_path)
         print(f"Saved Screenshot 2: {screenshot2_path}", flush=True)
 

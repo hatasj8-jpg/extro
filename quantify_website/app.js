@@ -643,25 +643,18 @@ function openCashierGatewayModal(amount, orderNo, cashierUrl) {
   if (amtEl) amtEl.innerText = `₹${amount.toFixed(2)}`;
   if (ordEl) ordEl.innerText = orderNo;
 
-  const vpaId = 'silkpay.merchant@ybl';
-  const vpaEl = document.getElementById('cashier-vpa-id');
-  if (vpaEl) vpaEl.innerText = vpaId;
+  const iframeEl = document.getElementById('cashier-iframe');
+  const iframeContainer = document.getElementById('cashier-iframe-container');
+  const fallbackBox = document.getElementById('cashier-fallback-box');
 
-  // Generate UPI Intent URL
-  const upiUrl = `upi://pay?pa=${vpaId}&pn=ExtroExchange&am=${amount.toFixed(2)}&cu=INR&tr=${orderNo}`;
-  const qrCodeImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiUrl)}`;
-
-  const qrImg = document.getElementById('cashier-qr-img');
-  if (qrImg) qrImg.src = qrCodeImgUrl;
-
-  // App direct deep links
-  const phonePeLink = document.getElementById('cashier-link-phonepe');
-  const gPayLink = document.getElementById('cashier-link-gpay');
-  const paytmLink = document.getElementById('cashier-link-paytm');
-
-  if (phonePeLink) phonePeLink.href = upiUrl;
-  if (gPayLink) gPayLink.href = upiUrl;
-  if (paytmLink) paytmLink.href = upiUrl;
+  if (cashierUrl && cashierUrl.startsWith('http')) {
+    if (iframeEl) iframeEl.src = cashierUrl;
+    if (iframeContainer) iframeContainer.style.display = 'block';
+    if (fallbackBox) fallbackBox.style.display = 'none';
+  } else {
+    if (iframeContainer) iframeContainer.style.display = 'none';
+    if (fallbackBox) fallbackBox.style.display = 'block';
+  }
 
   // Reset UTR input
   const utrInput = document.getElementById('cashier-utr-input');
@@ -671,14 +664,13 @@ function openCashierGatewayModal(amount, orderNo, cashierUrl) {
   startCashierTimer(15 * 60);
 
   openModal('modal-payin-cashier');
+}
 
-  // If live cashier URL exists from SilkPay API, open it in background / new window as well
-  if (cashierUrl && cashierUrl.startsWith('http')) {
-    try {
-      window.open(cashierUrl, '_blank');
-    } catch (e) {
-      console.log('Cashier window opened in modal');
-    }
+function openFullCashierPage() {
+  if (activePayinOrder && activePayinOrder.cashierUrl && activePayinOrder.cashierUrl.startsWith('http')) {
+    window.location.href = activePayinOrder.cashierUrl;
+  } else {
+    showToast('Connecting to gateway...');
   }
 }
 
@@ -796,12 +788,36 @@ async function handleRechargeSubmit(e) {
     submitBtn.innerText = originalBtnText;
   }
 
-  // Open Official SilkPay Cashier & QR Code Checkout Screen
-  openCashierGatewayModal(
-    amount,
-    orderRes.merchantOrderNo,
-    orderRes.cashierUrl || ''
-  );
+  if (orderRes.success && orderRes.cashierUrl) {
+    // Save Order to Local Storage DB
+    const recharges = DB.getRecharges();
+    recharges.unshift({
+      id: orderRes.merchantOrderNo,
+      phone: currentUser ? currentUser.phone : '9876543210',
+      amount: amount,
+      channel: 'SilkPay Live Gateway',
+      gatewayOrderNo: orderRes.gatewayOrderNo || orderRes.merchantOrderNo,
+      cashierUrl: orderRes.cashierUrl,
+      utr: 'SilkPay Auto',
+      status: 'Pending',
+      date: new Date().toLocaleString()
+    });
+    DB.setRecharges(recharges);
+
+    showToast('Opening Live SilkPay Gateway Checkout...');
+
+    // Direct redirection to official gateway cashier page
+    setTimeout(() => {
+      window.location.href = orderRes.cashierUrl;
+    }, 400);
+  } else {
+    // Fallback: Open Modal if offline or API error
+    openCashierGatewayModal(
+      amount,
+      orderRes.merchantOrderNo,
+      orderRes.cashierUrl || ''
+    );
+  }
 }
 
 function handleWithdrawalSubmit(e) {
