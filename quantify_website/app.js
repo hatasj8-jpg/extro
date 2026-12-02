@@ -780,15 +780,21 @@ async function handleRechargeSubmit(e) {
     return;
   }
 
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  const originalBtnText = submitBtn.innerText;
-  submitBtn.disabled = true;
-  submitBtn.innerText = 'Connecting SilkPay Gateway...';
+  const submitBtn = (e && e.target && e.target.querySelector) 
+    ? e.target.querySelector('button[type="submit"]') 
+    : document.querySelector('#modal-recharge button[type="submit"]');
+  const originalBtnText = submitBtn ? submitBtn.innerText : 'Recharge';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'Connecting SilkPay Gateway...';
+  }
 
   const orderRes = await createSilkPayOrder(amount);
 
-  submitBtn.disabled = false;
-  submitBtn.innerText = originalBtnText;
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.innerText = originalBtnText;
+  }
 
   // Open Official SilkPay Cashier & QR Code Checkout Screen
   openCashierGatewayModal(
