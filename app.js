@@ -631,10 +631,12 @@ const SILKPAY_CONFIG = {
 let activePayinOrder = null;
 let cashierTimerInterval = null;
 
-// Create SilkPay Payin Cashier Session
+// Create SilkPay Payin Cashier Session (Browser CORS Friendly)
 async function createSilkPayOrder(amount) {
   const merchantOrderNo = 'ORD-' + Date.now();
-  const payload = {
+  const targetUrl = `${SILKPAY_CONFIG.createUrl}?api_token=${SILKPAY_CONFIG.apiToken}`;
+  
+  const params = new URLSearchParams({
     merchantOrderNo: merchantOrderNo,
     amount: (amount || 700).toFixed(2),
     currency: 'INR',
@@ -643,40 +645,31 @@ async function createSilkPayOrder(amount) {
     payinEmail: currentUser ? `${currentUser.phone}@extroexchange.online` : 'user@extroexchange.online',
     notifyUrl: `${window.location.origin}/api/payin-webhook`,
     returnUrl: `${window.location.origin}`
-  };
+  });
 
-  const targets = [
-    SILKPAY_CONFIG.createUrl,
-    'https://corsproxy.io/?' + encodeURIComponent(SILKPAY_CONFIG.createUrl),
-    'https://api.allorigins.win/raw?url=' + encodeURIComponent(SILKPAY_CONFIG.createUrl)
-  ];
+  try {
+    const response = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
 
-  for (const url of targets) {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        mode: 'cors',
-        credentials: 'omit',
-        headers: {
-          'Authorization': `Bearer ${SILKPAY_CONFIG.apiToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
+    const result = await response.json();
 
-      const result = await response.json();
-
-      if (result && (result.code === 0 || result.code === '0') && result.data && result.data.cashierUrl) {
-        return {
-          success: true,
-          merchantOrderNo: merchantOrderNo,
-          gatewayOrderNo: result.data.gatewayOrderNo || merchantOrderNo,
-          cashierUrl: result.data.cashierUrl
-        };
-      }
-    } catch (err) {
-      console.warn('SilkPay fetch attempt failed for URL:', url, err);
+    if (result && (result.code === 0 || result.code === '0') && result.data && result.data.cashierUrl) {
+      return {
+        success: true,
+        merchantOrderNo: merchantOrderNo,
+        gatewayOrderNo: result.data.gatewayOrderNo || merchantOrderNo,
+        cashierUrl: result.data.cashierUrl
+      };
+    } else {
+      console.error('SilkPay Order Error Result:', result);
     }
+  } catch (err) {
+    console.error('SilkPay fetch error:', err);
   }
 
   return {
