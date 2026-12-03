@@ -419,31 +419,41 @@
 
   <!-- ================= MODALS ================= -->
 
-  <!-- MODAL 1: RECHARGE (Yellow Theme, Min ₹700) -->
+  <!-- MODAL 1: RECHARGE (UPI / SilkPay & USDT BEP20 / TRC20 Options) -->
   <div id="modal-recharge" class="modal-overlay">
     <div class="modal-body">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="font-size:18px;">Recharge</h3>
+        <h3 style="font-size:18px; font-weight:800; color:#0b1a30;"><i class="fa-solid fa-wallet" style="color:#f5a623;"></i> Recharge Account</h3>
         <button onclick="closeModal('modal-recharge')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
       </div>
 
-      <form onsubmit="handleRechargeSubmit(event)">
-        <label class="form-label">Payment channel</label>
-        <div class="payment-channels">
-          <button type="button" class="channel-btn active" style="width:100%;">SilkPay-UPI (Auto)</button>
-        </div>
+      <!-- Payment Channel Tabs -->
+      <label class="form-label">Select Payment Channel</label>
+      <div class="payment-channels" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:14px;">
+        <button type="button" class="channel-btn active" id="btn-chan-upi" onclick="switchRechargeChannel('UPI')">
+          <i class="fa-solid fa-qrcode"></i> SilkPay-UPI
+        </button>
+        <button type="button" class="channel-btn" id="btn-chan-bep20" onclick="switchRechargeChannel('BEP20')">
+          <i class="fa-solid fa-coins"></i> USDT (BEP20)
+        </button>
+        <button type="button" class="channel-btn" id="btn-chan-trc20" onclick="switchRechargeChannel('TRC20')">
+          <i class="fa-solid fa-bolt"></i> USDT (TRC20)
+        </button>
+      </div>
 
+      <form onsubmit="handleRechargeSubmit(event)">
+        <!-- Amount Input Field -->
         <div class="form-group">
-          <label class="form-label">Payment amount</label>
+          <label class="form-label" id="recharge-amount-label">Payment Amount (₹ / USDT)</label>
           <input type="number" id="recharge-amount-input" class="form-control" placeholder="Minimum 700" value="700" min="700" required>
         </div>
 
-        <div style="font-size:12px; color:red; margin-bottom:10px; font-weight:600;">
-          Single recharge amount: 700 Rs -100000 Rs
+        <div style="font-size:12px; color:#ef4444; margin-bottom:10px; font-weight:600;" id="recharge-amount-hint">
+          Single recharge limit: 700 Rs - 100,000 Rs
         </div>
 
-        <!-- Presets -->
-        <div class="amount-presets">
+        <!-- Presets for UPI -->
+        <div class="amount-presets" id="recharge-presets-box">
           <button type="button" class="preset-btn active" onclick="selectPresetAmount(700)">700</button>
           <button type="button" class="preset-btn" onclick="selectPresetAmount(1000)">1000</button>
           <button type="button" class="preset-btn" onclick="selectPresetAmount(2000)">2000</button>
@@ -455,13 +465,41 @@
           <button type="button" class="preset-btn" onclick="selectPresetAmount(50000)">50000</button>
         </div>
 
-        <button type="submit" class="btn-primary-yellow">Recharge</button>
+        <!-- USDT Specific Details (BEP20 & TRC20) -->
+        <div id="usdt-deposit-box" style="display:none; background:#f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:14px; margin-bottom:14px; text-align:center;">
+          <div id="usdt-channel-title" style="font-size:14px; font-weight:800; color:#0b1a30; margin-bottom:8px;">USDT Deposit Address</div>
+          
+          <div style="display:flex; justify-content:center; align-items:center; margin:10px 0;">
+            <img id="usdt-qr-img" src="usdt_bep20_qr.jpg" style="width:190px; height:190px; border-radius:10px; border:2px solid #f5a623; padding:6px; background:#fff; object-fit:contain;" alt="USDT QR Code">
+          </div>
 
-        <div class="guidelines-box">
+          <!-- Wallet Address Copy Box -->
+          <div style="background:#ffffff; border:1px solid #d1d5db; border-radius:8px; padding:8px 10px; margin-bottom:12px; text-align:left;">
+            <div style="font-size:10px; color:#6b7280; font-weight:700;">Deposit Wallet Address</div>
+            <div id="usdt-wallet-address" style="font-size:11px; font-weight:800; color:#0b1a30; word-break:break-all; font-family:monospace; margin-top:2px;">
+              0x1C57D1C1b8e8cAc12E3cD3382339455585b299aB
+            </div>
+          </div>
+          
+          <button type="button" onclick="copyUSDTAddress()" class="btn-primary-yellow" style="width:100%; padding:8px; font-size:12px; font-weight:700; margin-bottom:12px; background:#f5a623; color:#0b1a30;">
+            <i class="fa-solid fa-copy"></i> Copy Wallet Address
+          </button>
+
+          <!-- TxHash Input -->
+          <div style="text-align:left;">
+            <label class="form-label" style="margin-bottom:4px;">Enter Transaction Hash / TxID / UTR:</label>
+            <input type="text" id="recharge-txhash-input" class="form-control" placeholder="Paste TxHash or Transaction Ref ID" style="font-size:12px; font-weight:600;">
+          </div>
+        </div>
+
+        <button type="submit" id="recharge-submit-btn" class="btn-primary-yellow">Continue to Recharge</button>
+
+        <div class="guidelines-box" style="margin-top:14px;">
           <div class="guidelines-title">How to quickly complete the recharge:</div>
-          1. Minimum recharge amount of Extro Exchange is Rs 700.<br>
-          2. Platform has 5 high-speed recharge channels.<br>
-          3. Instant 10% referral bonus credited to inviter on deposit approval!
+          1. Minimum recharge amount is Rs 700 / equivalent USDT.<br>
+          2. After transferring payment on QR or Address, enter the UTR/TxHash above.<br>
+          3. Recharges are manually reviewed & approved by Admin in 1-5 minutes.<br>
+          4. Instant 10% referral commission credited to inviter on deposit approval!
         </div>
       </form>
     </div>
@@ -830,46 +868,111 @@
     </div>
   </div>
 
-  <!-- MODAL 8: FULL ADMIN PANEL -->
+  <!-- MODAL 8: FULL ADMIN PANEL (Redesigned Dashboard) -->
   <div id="modal-admin" class="modal-overlay">
-    <div class="modal-body" style="max-height:95vh;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="font-size:18px; color:#ef4444;"><i class="fa-solid fa-user-shield"></i> Extro Admin Control Panel</h3>
-        <button onclick="closeModal('modal-admin')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+    <div class="modal-body" style="max-width: 600px; background: #0b1a30; color: #ffffff; border: 1px solid #1e293b; max-height: 92vh; border-radius: 16px; padding: 20px;">
+      
+      <!-- Admin Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 16px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:36px; height:36px; background:rgba(245, 166, 35, 0.2); border-radius:8px; display:flex; align-items:center; justify-content:center; color:#f5a623; font-size:18px;">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div>
+            <h3 style="font-size:16px; font-weight:800; color:#ffffff; margin:0;">Extro Admin Control Panel</h3>
+            <span style="font-size:10px; color:#f5a623; text-transform:uppercase; letter-spacing:0.5px;">Manual Deposit & System Management</span>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-admin')" style="background:rgba(255,255,255,0.1); border:none; color:#ffffff; width:30px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
       </div>
 
-      <!-- Quick Actions -->
-      <div style="display:flex; gap:8px; margin-bottom:14px;">
-        <button onclick="adminAdjustUserBalance()" style="flex:1; background:#f5a623; color:#0b1a30; border:none; padding:10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">
-          Add/Remove Balance / Bonus
+      <!-- Stat Cards Grid -->
+      <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:16px;">
+        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
+          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Total Users</div>
+          <div id="admin-stat-users" style="font-size:20px; font-weight:900; color:#38bdf8; margin-top:2px;">0</div>
+        </div>
+        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
+          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Pending Recharges</div>
+          <div id="admin-stat-recharges" style="font-size:20px; font-weight:900; color:#f5a623; margin-top:2px;">0</div>
+        </div>
+        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
+          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Pending Withdrawals</div>
+          <div id="admin-stat-withdrawals" style="font-size:20px; font-weight:900; color:#ef4444; margin-top:2px;">0</div>
+        </div>
+        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
+          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Total User Balances</div>
+          <div id="admin-stat-balance" style="font-size:20px; font-weight:900; color:#10b981; margin-top:2px;">₹0.00</div>
+        </div>
+      </div>
+
+      <!-- Admin Navigation Tabs -->
+      <div style="display:flex; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:14px; gap:4px; overflow-x:auto;">
+        <button type="button" class="admin-tab-btn active" id="admin-tab-recharge" onclick="switchAdminTab('recharge')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#f5a623; border-bottom:2px solid #f5a623; cursor:pointer; white-space:nowrap;">
+          <i class="fa-solid fa-download"></i> Recharges (<span id="admin-tab-cnt-recharge">0</span>)
         </button>
-        <button onclick="adminRunAutoSalary()" style="flex:1; background:#10b981; color:#fff; border:none; padding:10px; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">
-          Run Auto Salary (11 AM)
+        <button type="button" class="admin-tab-btn" id="admin-tab-withdrawal" onclick="switchAdminTab('withdrawal')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
+          <i class="fa-solid fa-upload"></i> Withdrawals (<span id="admin-tab-cnt-withdrawal">0</span>)
+        </button>
+        <button type="button" class="admin-tab-btn" id="admin-tab-users" onclick="switchAdminTab('users')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
+          <i class="fa-solid fa-users"></i> Users (<span id="admin-tab-cnt-users">0</span>)
+        </button>
+        <button type="button" class="admin-tab-btn" id="admin-tab-tools" onclick="switchAdminTab('tools')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
+          <i class="fa-solid fa-sliders"></i> Tools
         </button>
       </div>
 
-      <!-- Pending Recharges -->
-      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Recharge Requests</h4>
-      <table class="team-table" style="margin-bottom:16px;">
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Amount</th>
-            <th>UTR</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody id="admin-recharges-tbody"></tbody>
-      </table>
+      <!-- TAB 1: RECHARGES -->
+      <div id="admin-sec-recharge" class="admin-tab-section" style="display:block;">
+        <div style="font-size:12px; color:#cbd5e1; margin-bottom:8px; font-weight:600;">
+          Manual Recharge Approvals (Click Approve to credit user balance & 10% referral bonus)
+        </div>
+        <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <thead>
+              <tr style="background:#152642; color:#94a3b8; text-align:left;">
+                <th style="padding:10px;">User</th>
+                <th style="padding:10px;">Channel / UTR</th>
+                <th style="padding:10px;">Amount</th>
+                <th style="padding:10px;">Status</th>
+                <th style="padding:10px; text-align:right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="admin-recharges-tbody"></tbody>
+          </table>
+        </div>
+      </div>
 
-      <!-- Withdrawals Management with 3 Buttons -->
-      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Withdrawal Requests (3 Buttons: Pending, Bank processing, Complete)</h4>
-      <div id="admin-withdrawals-list" style="margin-bottom:16px;"></div>
+      <!-- TAB 2: WITHDRAWALS -->
+      <div id="admin-sec-withdrawal" class="admin-tab-section" style="display:none;">
+        <div style="font-size:12px; color:#cbd5e1; margin-bottom:8px; font-weight:600;">
+          Withdrawal Requests (4 Quick Status Actions)
+        </div>
+        <div id="admin-withdrawals-list"></div>
+      </div>
 
-      <!-- Users List -->
-      <h4 style="font-size:14px; margin-bottom:8px; color:#1f2937;">Registered Users</h4>
-      <div id="admin-users-list" style="max-height:200px; overflow-y:auto; border:1px solid #e5e7eb; border-radius:8px;"></div>
+      <!-- TAB 3: USERS -->
+      <div id="admin-sec-users" class="admin-tab-section" style="display:none;">
+        <div style="margin-bottom:10px;">
+          <input type="text" id="admin-user-search" class="form-control" placeholder="🔍 Search user by phone number..." onkeyup="filterAdminUsers()" style="background:#152642; border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;">
+        </div>
+        <div id="admin-users-list" style="max-height:300px; overflow-y:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);"></div>
+      </div>
+
+      <!-- TAB 4: TOOLS -->
+      <div id="admin-sec-tools" class="admin-tab-section" style="display:none;">
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button onclick="adminAdjustUserBalance()" style="background:#f5a623; color:#0b1a30; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between;">
+            <span><i class="fa-solid fa-coins"></i> Add / Remove Balance or Bonus</span>
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+          <button onclick="adminRunAutoSalary()" style="background:#10b981; color:#fff; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between;">
+            <span><i class="fa-solid fa-calendar-check"></i> Run Auto Salary (VIP Daily Salary)</span>
+            <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+
     </div>
   </div>
 
