@@ -3,18 +3,59 @@
  * Pure JS State Management with LocalStorage
  */
 
-// Initialize LocalStorage DB
+// Initialize LocalStorage DB with Defensive Error Handling
 const DB = {
-  getUsers: () => JSON.parse(localStorage.getItem('extro_users') || '{}'),
-  setUsers: (users) => localStorage.setItem('extro_users', JSON.stringify(users)),
-  getActivePhone: () => localStorage.getItem('extro_active_phone'),
-  setActivePhone: (phone) => localStorage.setItem('extro_active_phone', phone),
-  getRecharges: () => JSON.parse(localStorage.getItem('extro_recharges') || '[]'),
-  setRecharges: (data) => localStorage.setItem('extro_recharges', JSON.stringify(data)),
-  getWithdrawals: () => JSON.parse(localStorage.getItem('extro_withdrawals') || '[]'),
-  setWithdrawals: (data) => localStorage.setItem('extro_withdrawals', JSON.stringify(data)),
-  getTransactions: () => JSON.parse(localStorage.getItem('extro_transactions') || '[]'),
-  setTransactions: (data) => localStorage.setItem('extro_transactions', JSON.stringify(data))
+  getUsers: () => {
+    try {
+      const val = localStorage.getItem('extro_users');
+      return val ? JSON.parse(val) : {};
+    } catch(e) {
+      console.error('DB.getUsers Error:', e);
+      return {};
+    }
+  },
+  setUsers: (users) => {
+    try { localStorage.setItem('extro_users', JSON.stringify(users)); } catch(e) {}
+  },
+  getActivePhone: () => {
+    try { return localStorage.getItem('extro_active_phone') || ''; } catch(e) { return ''; }
+  },
+  setActivePhone: (phone) => {
+    try { localStorage.setItem('extro_active_phone', phone || ''); } catch(e) {}
+  },
+  getRecharges: () => {
+    try {
+      const val = localStorage.getItem('extro_recharges');
+      return val ? JSON.parse(val) : [];
+    } catch(e) {
+      return [];
+    }
+  },
+  setRecharges: (data) => {
+    try { localStorage.setItem('extro_recharges', JSON.stringify(data)); } catch(e) {}
+  },
+  getWithdrawals: () => {
+    try {
+      const val = localStorage.getItem('extro_withdrawals');
+      return val ? JSON.parse(val) : [];
+    } catch(e) {
+      return [];
+    }
+  },
+  setWithdrawals: (data) => {
+    try { localStorage.setItem('extro_withdrawals', JSON.stringify(data)); } catch(e) {}
+  },
+  getTransactions: () => {
+    try {
+      const val = localStorage.getItem('extro_transactions');
+      return val ? JSON.parse(val) : [];
+    } catch(e) {
+      return [];
+    }
+  },
+  setTransactions: (data) => {
+    try { localStorage.setItem('extro_transactions', JSON.stringify(data)); } catch(e) {}
+  }
 };
 
 // Extro Exchange VIP Salary & Promotion Config
@@ -44,28 +85,33 @@ const bannerImages = ['banner1.jpg', 'banner2.jpg'];
 
 // Initialize Application
 function initApp() {
-  seedDefaultData();
+  try {
+    seedDefaultData();
 
-  // Auto-fill invite code from URL parameter if available
-  const urlParams = new URLSearchParams(window.location.search);
-  const inviteParam = urlParams.get('invite');
-  if (inviteParam) {
-    const regInviteEl = document.getElementById('reg-invite');
-    if (regInviteEl) regInviteEl.value = inviteParam;
-  }
+    // Auto-fill invite code from URL parameter if available
+    const urlParams = new URLSearchParams(window.location.search);
+    const inviteParam = urlParams.get('invite');
+    if (inviteParam) {
+      const regInviteEl = document.getElementById('reg-invite');
+      if (regInviteEl) regInviteEl.value = inviteParam;
+    }
 
-  const phone = DB.getActivePhone();
-  const users = DB.getUsers();
+    const phone = DB.getActivePhone();
+    const users = DB.getUsers();
 
-  if (phone && users[phone]) {
-    currentUser = users[phone];
-    showMainApp();
-  } else {
+    if (phone && users[phone]) {
+      currentUser = users[phone];
+      showMainApp();
+    } else {
+      showAuthPage();
+    }
+
+    // Auto banner carousel slider
+    setInterval(rotateBanner, 4000);
+  } catch (err) {
+    console.error('initApp Startup Error:', err);
     showAuthPage();
   }
-
-  // Auto banner carousel slider
-  setInterval(rotateBanner, 4000);
 }
 
 function rotateBanner() {
@@ -554,17 +600,24 @@ function renderMineTab() {
 /* ================= MODALS & ACTIONS ================= */
 
 function openModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal) {
+    console.warn(`Modal element '${modalId}' not found.`);
+    return;
+  }
   if (modalId === 'modal-withdrawal' && currentUser) {
     const totEl = document.getElementById('withdraw-modal-tot-bal');
     const availEl = document.getElementById('withdraw-modal-avail-bal');
     if (totEl) totEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
     if (availEl) availEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
   }
-  document.getElementById(modalId).classList.add('active');
+  modal.classList.add('active');
 }
 
 function closeModal(modalId) {
-  document.getElementById(modalId).classList.remove('active');
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.remove('active');
 }
 
 /* ================= SILKPAY LIVE GATEWAY CONFIGURATION ================= */
