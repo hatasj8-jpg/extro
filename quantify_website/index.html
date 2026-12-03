@@ -465,6 +465,18 @@
           <button type="button" class="preset-btn" onclick="selectPresetAmount(50000)">50000</button>
         </div>
 
+        <!-- UPI Details Box (SilkPay-UPI UTR Input) -->
+        <div id="upi-deposit-box" style="display:block; background:#f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:12px; margin-bottom:14px; text-align:left;">
+          <div style="font-size:12px; font-weight:700; color:#0b1a30; margin-bottom:4px;">
+            <i class="fa-solid fa-qrcode" style="color:#f5a623;"></i> UPI / SilkPay Direct Payment
+          </div>
+          <div style="font-size:11px; color:#64748b; margin-bottom:8px; line-height:1.4;">
+            Pay using Google Pay, PhonePe, Paytm, or BHIM. Enter your 12-digit UTR Ref No. below after payment for instant Admin approval.
+          </div>
+          <label class="form-label" style="margin-bottom:4px; font-size:11px;">UPI UTR / Reference ID (Optional for Auto-Gateway):</label>
+          <input type="text" id="recharge-upi-utr-input" class="form-control" placeholder="Paste 12-digit UPI UTR Number" style="font-size:12px; font-weight:600;">
+        </div>
+
         <!-- USDT Specific Details (BEP20 & TRC20) -->
         <div id="usdt-deposit-box" style="display:none; background:#f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:14px; margin-bottom:14px; text-align:center;">
           <div id="usdt-channel-title" style="font-size:14px; font-weight:800; color:#0b1a30; margin-bottom:8px;">USDT Deposit Address</div>
@@ -947,6 +959,6 @@
     <span id="toast-msg">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=2.0.3"></script></script>
+  <script src="app.js?v=2.0.4"></script>
 </body>
 </html>
