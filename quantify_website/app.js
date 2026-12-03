@@ -682,116 +682,11 @@ async function createSilkPayOrder(amount) {
 }
 
 function openCashierGatewayModal(amount, orderNo, cashierUrl) {
-  activePayinOrder = {
-    amount: amount,
-    orderNo: orderNo,
-    cashierUrl: cashierUrl
-  };
-
-  closeModal('modal-recharge');
-
-  // Format elements in cashier modal
-  const amtEl = document.getElementById('cashier-pay-amount');
-  const ordEl = document.getElementById('cashier-order-id');
-  if (amtEl) amtEl.innerText = `₹${amount.toFixed(2)}`;
-  if (ordEl) ordEl.innerText = orderNo;
-
-  const iframeEl = document.getElementById('cashier-iframe');
-  const iframeContainer = document.getElementById('cashier-iframe-container');
-  const fallbackBox = document.getElementById('cashier-fallback-box');
-
   if (cashierUrl && cashierUrl.startsWith('http')) {
-    if (iframeEl) iframeEl.src = cashierUrl;
-    if (iframeContainer) iframeContainer.style.display = 'block';
-    if (fallbackBox) fallbackBox.style.display = 'none';
+    window.location.href = cashierUrl;
   } else {
-    if (iframeContainer) iframeContainer.style.display = 'none';
-    if (fallbackBox) fallbackBox.style.display = 'block';
+    showToast('Redirecting to Payment Gateway...');
   }
-
-  // Reset UTR input
-  const utrInput = document.getElementById('cashier-utr-input');
-  if (utrInput) utrInput.value = '';
-
-  // Start 15-min timer
-  startCashierTimer(15 * 60);
-
-  openModal('modal-payin-cashier');
-}
-
-function openFullCashierPage() {
-  if (activePayinOrder && activePayinOrder.cashierUrl && activePayinOrder.cashierUrl.startsWith('http')) {
-    window.location.href = activePayinOrder.cashierUrl;
-  } else {
-    showToast('Connecting to gateway...');
-  }
-}
-
-function copyCashierUPI() {
-  const vpaEl = document.getElementById('cashier-vpa-id');
-  const vpa = vpaEl ? vpaEl.innerText : 'silkpay.merchant@ybl';
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(vpa).then(() => {
-      showToast('UPI VPA Copied to Clipboard!');
-    }).catch(() => {
-      showToast('UPI VPA: ' + vpa);
-    });
-  } else {
-    showToast('UPI VPA: ' + vpa);
-  }
-}
-
-function submitCashierUTR() {
-  if (!activePayinOrder || !currentUser) return;
-
-  const utrInput = document.getElementById('cashier-utr-input');
-  const utrValue = utrInput ? utrInput.value.trim() : '';
-
-  if (!utrValue || utrValue.length < 6) {
-    showToast('Please enter a valid 12-digit UTR / Ref Number!');
-    return;
-  }
-
-  const recharges = DB.getRecharges();
-  recharges.unshift({
-    id: activePayinOrder.orderNo,
-    phone: currentUser.phone,
-    amount: activePayinOrder.amount,
-    channel: 'SilkPay Live Gateway (UPI-QR)',
-    gatewayOrderNo: activePayinOrder.orderNo,
-    cashierUrl: activePayinOrder.cashierUrl || '',
-    utr: utrValue,
-    status: 'Pending',
-    date: new Date().toLocaleString()
-  });
-  DB.setRecharges(recharges);
-
-  // Add pending transaction entry to user history
-  addTransaction(currentUser.phone, 'SilkPay Recharge (Pending)', activePayinOrder.amount, 'CREDIT');
-
-  showToast('Recharge request submitted successfully! Awaiting verification.');
-  closeModal('modal-payin-cashier');
-  if (cashierTimerInterval) clearInterval(cashierTimerInterval);
-  renderWalletTab();
-}
-
-function startCashierTimer(seconds) {
-  if (cashierTimerInterval) clearInterval(cashierTimerInterval);
-  let duration = seconds;
-  const timerEl = document.getElementById('cashier-timer');
-
-  cashierTimerInterval = setInterval(() => {
-    const mins = Math.floor(duration / 60);
-    const secs = duration % 60;
-    if (timerEl) {
-      timerEl.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    }
-
-    if (--duration < 0) {
-      clearInterval(cashierTimerInterval);
-      if (timerEl) timerEl.innerText = 'Expired';
-    }
-  }, 1000);
 }
 
 // Query SilkPay Order Status
