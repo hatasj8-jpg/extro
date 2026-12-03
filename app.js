@@ -1459,28 +1459,6 @@ function adminRunAutoSalary() {
   DB.setUsers(users);
   alert(`Auto Salary Run Complete! Distributed salary to ${count} VIP users for today.`);
 }
-        count++;
-      }
-    }
-  }
-
-  DB.setUsers(users);
-  alert(`Auto Salary Run Complete! Distributed salary to ${count} VIP users for today.`);
-}
-
-function renderAdminUsers(users) {
-  const container = document.getElementById('admin-users-list');
-  container.innerHTML = '';
-  for (let phone in users) {
-    const u = users[phone];
-    container.innerHTML += `
-      <div style="background:#fff; border-bottom:1px solid #f0f0f0; padding:8px 12px; font-size:12px; display:flex; justify-content:space-between;">
-        <div><b>${u.phone}</b> (VIP${u.vipLevel})</div>
-        <div>Bal: <b style="color:#f5a623;">₹${(u.balance || 0).toFixed(2)}</b></div>
-      </div>
-    `;
-  }
-}
 
 // Projection modal dynamic view
 function showProjectionModal(amount) {
