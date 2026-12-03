@@ -233,14 +233,52 @@ function isReferredBy(user, targetUser) {
 function showAuthPage() {
   document.getElementById('auth-container').style.display = 'block';
   document.getElementById('main-app-container').style.display = 'none';
-  // Ensure invitation code is auto-filled if available in sessionStorage
+
+  let savedInvite = '';
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    savedInvite = urlParams.get('invite') || urlParams.get('ref') || urlParams.get('code') || '';
+    if (savedInvite) {
+      savedInvite = savedInvite.trim();
+      sessionStorage.setItem('extro_invite', savedInvite);
+    } else {
+      savedInvite = (sessionStorage.getItem('extro_invite') || '').trim();
+    }
+  } catch(e) {}
+
+  const regInviteEl = document.getElementById('reg-invite');
+  if (regInviteEl && savedInvite) {
+    regInviteEl.value = savedInvite;
+  }
+
+  // If user came via an invitation link/code, open Register form directly!
+  if (savedInvite) {
+    showRegisterBox();
+  } else {
+    showLoginBox();
+  }
+}
+
+function showRegisterBox() {
+  const loginBox = document.getElementById('auth-login-box');
+  const regBox = document.getElementById('auth-reg-box');
+  if (loginBox) loginBox.style.display = 'none';
+  if (regBox) regBox.style.display = 'block';
+
   try {
     const savedInvite = sessionStorage.getItem('extro_invite');
     if (savedInvite) {
       const regInviteEl = document.getElementById('reg-invite');
-      if (regInviteEl && !regInviteEl.value) regInviteEl.value = savedInvite;
+      if (regInviteEl && !regInviteEl.value) regInviteEl.value = savedInvite.trim();
     }
   } catch(e) {}
+}
+
+function showLoginBox() {
+  const loginBox = document.getElementById('auth-login-box');
+  const regBox = document.getElementById('auth-reg-box');
+  if (loginBox) loginBox.style.display = 'block';
+  if (regBox) regBox.style.display = 'none';
 }
 
 function showMainApp() {

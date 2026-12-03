@@ -31,7 +31,7 @@
             <input type="password" id="login-password" class="form-control" placeholder="Please enter your password" required>
           </div>
           <button type="submit" class="btn-primary-yellow" style="margin-top: 15px;">Log in</button>
-          <button type="button" class="btn-secondary-yellow" onclick="document.getElementById('auth-login-box').style.display='none'; document.getElementById('auth-reg-box').style.display='block';">Register New Account</button>
+          <button type="button" class="btn-secondary-yellow" onclick="showRegisterBox()">Register New Account</button>
         </form>
       </div>
 
@@ -55,7 +55,7 @@
             <input type="text" id="reg-invite" class="form-control" placeholder="Invitation code">
           </div>
           <button type="submit" class="btn-primary-yellow" style="margin-top: 15px;">Register</button>
-          <button type="button" class="btn-secondary-yellow" onclick="document.getElementById('auth-reg-box').style.display='none'; document.getElementById('auth-login-box').style.display='block';">Back to Log in</button>
+          <button type="button" class="btn-secondary-yellow" onclick="showLoginBox()">Back to Log in</button>
         </form>
       </div>
     </div>
