@@ -935,7 +935,7 @@ async function handleRechargeSubmit(e) {
   const originalBtnText = submitBtn ? submitBtn.innerText : 'Recharge';
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.innerText = 'Connecting SilkPay Gateway...';
+    submitBtn.innerText = 'Redirecting to SilkPay...';
   }
 
   const orderRes = await createSilkPayOrder(amount);
@@ -945,7 +945,7 @@ async function handleRechargeSubmit(e) {
     submitBtn.innerText = originalBtnText;
   }
 
-  if (orderRes.success && orderRes.cashierUrl) {
+  if (orderRes && orderRes.cashierUrl) {
     // Save Order to Local Storage DB
     const recharges = DB.getRecharges();
     recharges.unshift({
@@ -955,25 +955,23 @@ async function handleRechargeSubmit(e) {
       channel: 'SilkPay Live Gateway',
       gatewayOrderNo: orderRes.gatewayOrderNo || orderRes.merchantOrderNo,
       cashierUrl: orderRes.cashierUrl,
-      utr: 'SilkPay Auto',
+      utr: 'SilkPay Direct',
       status: 'Pending',
       date: new Date().toLocaleString()
     });
     DB.setRecharges(recharges);
 
-    showToast('Opening Live SilkPay Gateway Checkout...');
+    showToast('Redirecting directly to SilkPay Gateway URL...');
 
-    // Direct redirection to official gateway cashier page
-    setTimeout(() => {
-      window.location.href = orderRes.cashierUrl;
-    }, 400);
+    // Direct immediate redirection to official SilkPay gateway page
+    window.location.href = orderRes.cashierUrl;
   } else {
-    // Fallback: Open Modal if offline or API error
-    openCashierGatewayModal(
-      amount,
-      orderRes.merchantOrderNo,
-      orderRes.cashierUrl || ''
-    );
+    showToast(orderRes.message || 'Connecting to payment gateway...');
+    if (orderRes.cashierUrl) {
+      window.location.href = orderRes.cashierUrl;
+    } else {
+      alert('Payment Gateway Error: ' + (orderRes.message || 'Unable to connect to SilkPay gateway. Please try again or use USDT option.'));
+    }
   }
 }
 
