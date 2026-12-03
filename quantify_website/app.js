@@ -88,9 +88,15 @@ function initApp() {
   try {
     seedDefaultData();
 
-    // Auto-fill invite code from URL parameter if available
+    // Auto-fill invite code from URL parameter or sessionStorage if available
     const urlParams = new URLSearchParams(window.location.search);
-    const inviteParam = urlParams.get('invite');
+    let inviteParam = urlParams.get('invite') || urlParams.get('ref') || urlParams.get('code');
+    if (inviteParam) {
+      inviteParam = inviteParam.trim();
+      try { sessionStorage.setItem('extro_invite', inviteParam); } catch(e) {}
+    } else {
+      try { inviteParam = sessionStorage.getItem('extro_invite') || ''; } catch(e) {}
+    }
     if (inviteParam) {
       const regInviteEl = document.getElementById('reg-invite');
       if (regInviteEl) regInviteEl.value = inviteParam;
@@ -212,10 +218,29 @@ function switchTab(tabName) {
   if (tabName === 'mine') renderMineTab();
 }
 
+// Helper: Check if a user was referred by targetUser (by phone, inviteCode, or uid)
+function isReferredBy(user, targetUser) {
+  if (!user || !user.referredBy || !targetUser) return false;
+  const ref = String(user.referredBy).trim();
+  return (
+    ref === String(targetUser.phone).trim() ||
+    (targetUser.inviteCode && ref === String(targetUser.inviteCode).trim()) ||
+    (targetUser.uid && ref === String(targetUser.uid).trim())
+  );
+}
+
 // Show/Hide App Containers
 function showAuthPage() {
   document.getElementById('auth-container').style.display = 'block';
   document.getElementById('main-app-container').style.display = 'none';
+  // Ensure invitation code is auto-filled if available in sessionStorage
+  try {
+    const savedInvite = sessionStorage.getItem('extro_invite');
+    if (savedInvite) {
+      const regInviteEl = document.getElementById('reg-invite');
+      if (regInviteEl && !regInviteEl.value) regInviteEl.value = savedInvite;
+    }
+  } catch(e) {}
 }
 
 function showMainApp() {
@@ -230,7 +255,11 @@ function handleRegister(e) {
   const phone = document.getElementById('reg-phone').value.trim();
   const password = document.getElementById('reg-password').value;
   const confirmPassword = document.getElementById('reg-confirm-password').value;
-  const inviteCode = document.getElementById('reg-invite').value.trim();
+  let inviteCode = document.getElementById('reg-invite').value.trim();
+
+  if (!inviteCode) {
+    try { inviteCode = sessionStorage.getItem('extro_invite') || ''; } catch(e) {}
+  }
 
   if (!phone || phone.length < 10) {
     alert('Please enter a valid phone number');
@@ -251,14 +280,24 @@ function handleRegister(e) {
     return;
   }
 
-  // Find inviter
+  // Find inviter (match against inviteCode, phone, uid, or user key)
   let referrerPhone = null;
   if (inviteCode) {
+    const cleanCode = String(inviteCode).trim();
     for (let p in users) {
-      if (users[p].inviteCode === inviteCode) {
-        referrerPhone = p;
+      const u = users[p];
+      if (
+        (u.inviteCode && String(u.inviteCode).trim() === cleanCode) ||
+        (u.phone && String(u.phone).trim() === cleanCode) ||
+        (u.uid && String(u.uid).trim() === cleanCode) ||
+        (p && String(p).trim() === cleanCode)
+      ) {
+        referrerPhone = u.phone || p;
         break;
       }
+    }
+    if (!referrerPhone) {
+      referrerPhone = cleanCode;
     }
   }
 
@@ -349,24 +388,40 @@ function renderTeamTab() {
   const teamL2 = [];
   const teamL3 = [];
 
-  // L1
+  // L1: users directly referred by currentUser (by phone, inviteCode, or uid)
   for (let p in users) {
-    if (users[p].referredBy === currentUser.phone) {
-      teamL1.push(users[p]);
-      // L2
-      for (let p2 in users) {
-        if (users[p2].referredBy === users[p].phone) {
-          teamL2.push(users[p2]);
-          // L3
-          for (let p3 in users) {
-            if (users[p3].referredBy === users[p2].phone) {
-              teamL3.push(users[p3]);
-            }
-          }
+    const u1 = users[p];
+    if (u1.phone === currentUser.phone) continue;
+    if (isReferredBy(u1, currentUser)) {
+      teamL1.push(u1);
+    }
+  }
+
+  // L2: users referred by any L1 member
+  teamL1.forEach(l1User => {
+    for (let p2 in users) {
+      const u2 = users[p2];
+      if (u2.phone === l1User.phone || u2.phone === currentUser.phone) continue;
+      if (isReferredBy(u2, l1User)) {
+        if (!teamL2.some(x => x.phone === u2.phone)) {
+          teamL2.push(u2);
         }
       }
     }
-  }
+  });
+
+  // L3: users referred by any L2 member
+  teamL2.forEach(l2User => {
+    for (let p3 in users) {
+      const u3 = users[p3];
+      if (u3.phone === l2User.phone || u3.phone === currentUser.phone) continue;
+      if (isReferredBy(u3, l2User)) {
+        if (!teamL3.some(x => x.phone === u3.phone)) {
+          teamL3.push(u3);
+        }
+      }
+    }
+  });
 
   const elL1 = document.getElementById('team-count-l1');
   const elL2 = document.getElementById('team-count-l2');
@@ -1237,8 +1292,21 @@ function adminApproveRecharge(rechargeId) {
     user.balance = (user.balance || 0) + req.amount;
     user.totalRecharged = (user.totalRecharged || 0) + req.amount;
 
-    if (user.referredBy && users[user.referredBy]) {
-      const inviter = users[user.referredBy];
+    let inviter = null;
+    if (user.referredBy) {
+      if (users[user.referredBy]) {
+        inviter = users[user.referredBy];
+      } else {
+        for (let p in users) {
+          if (isReferredBy(user, users[p])) {
+            inviter = users[p];
+            break;
+          }
+        }
+      }
+    }
+
+    if (inviter) {
       const comm = req.amount * 0.10;
       inviter.balance = (inviter.balance || 0) + comm;
       inviter.totalIncome = (inviter.totalIncome || 0) + comm;
