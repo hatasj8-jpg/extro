@@ -645,41 +645,45 @@ async function createSilkPayOrder(amount) {
     returnUrl: `${window.location.origin}`
   };
 
-  try {
-    const response = await fetch(SILKPAY_CONFIG.createUrl, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${SILKPAY_CONFIG.apiToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+  const targets = [
+    SILKPAY_CONFIG.createUrl,
+    'https://corsproxy.io/?' + encodeURIComponent(SILKPAY_CONFIG.createUrl),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(SILKPAY_CONFIG.createUrl)
+  ];
 
-    const result = await response.json();
+  for (const url of targets) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        headers: {
+          'Authorization': `Bearer ${SILKPAY_CONFIG.apiToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
 
-    if (result && (result.code === 0 || result.code === '0') && result.data && result.data.cashierUrl) {
-      return {
-        success: true,
-        merchantOrderNo: merchantOrderNo,
-        gatewayOrderNo: result.data.gatewayOrderNo,
-        cashierUrl: result.data.cashierUrl
-      };
-    } else {
-      console.warn('SilkPay API Response:', result);
-      return {
-        success: false,
-        merchantOrderNo: merchantOrderNo,
-        message: result ? (result.msg || result.message || 'Payment initiation failed') : 'Network error'
-      };
+      const result = await response.json();
+
+      if (result && (result.code === 0 || result.code === '0') && result.data && result.data.cashierUrl) {
+        return {
+          success: true,
+          merchantOrderNo: merchantOrderNo,
+          gatewayOrderNo: result.data.gatewayOrderNo || merchantOrderNo,
+          cashierUrl: result.data.cashierUrl
+        };
+      }
+    } catch (err) {
+      console.warn('SilkPay fetch attempt failed for URL:', url, err);
     }
-  } catch (err) {
-    console.error('SilkPay API Error:', err);
-    return {
-      success: false,
-      merchantOrderNo: merchantOrderNo,
-      error: err.message
-    };
   }
+
+  return {
+    success: false,
+    merchantOrderNo: merchantOrderNo,
+    message: 'Unable to connect to SilkPay Gateway.'
+  };
 }
 
 function openCashierGatewayModal(amount, orderNo, cashierUrl) {
@@ -887,39 +891,17 @@ async function handleRechargeSubmit(e) {
       channel: 'SilkPay Live Gateway',
       gatewayOrderNo: orderRes.gatewayOrderNo || orderRes.merchantOrderNo,
       cashierUrl: orderRes.cashierUrl,
-      utr: 'SilkPay Direct',
+      utr: 'SilkPay Gateway',
       status: 'Pending',
       date: new Date().toLocaleString()
     });
     DB.setRecharges(recharges);
 
-    showToast('Redirecting directly to SilkPay Gateway URL...');
+    showToast('Redirecting directly to SilkPay Gateway checkout...');
     window.location.href = orderRes.cashierUrl;
   } else {
-    // Elegant fallback: create Pending Recharge request so user is never blocked by CORS!
-    const orderNo = 'ORD-' + Date.now().toString().slice(-8);
-    const recharges = DB.getRecharges();
-    recharges.unshift({
-      id: orderNo,
-      phone: currentUser ? currentUser.phone : '9876543210',
-      amount: amount,
-      channel: 'SilkPay-UPI (Manual Review)',
-      gatewayOrderNo: orderNo,
-      cashierUrl: '',
-      utr: 'Pending Verification',
-      status: 'Pending',
-      date: new Date().toLocaleString()
-    });
-    DB.setRecharges(recharges);
-
-    if (currentUser) {
-      addTransaction(currentUser.phone, 'SilkPay-UPI Recharge (Pending)', amount, 'CREDIT');
-    }
-
-    alert(`Recharge Request Submitted! 🎉\n\nAmount: ₹${amount}\nOrder ID: ${orderNo}\n\nYour deposit request has been submitted for Admin approval. Admin will verify and approve your balance shortly.`);
-    if (upiUtrInput) upiUtrInput.value = '';
-    closeModal('modal-recharge');
-    renderWalletTab();
+    showToast('Gateway Connection Error. Please try again.');
+    alert('Payment Gateway Error: Unable to open SilkPay cashier page. Please try again or check your internet connection.');
   }
 }
 
