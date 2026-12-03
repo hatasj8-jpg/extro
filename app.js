@@ -640,6 +640,7 @@ async function createSilkPayOrder(amount) {
     currency: 'INR',
     payinName: currentUser ? `User_${currentUser.phone}` : 'John Doe',
     payinPhone: currentUser ? currentUser.phone : '9876543210',
+    payinEmail: currentUser ? `${currentUser.phone}@extroexchange.online` : 'user@extroexchange.online',
     notifyUrl: `${window.location.origin}/api/payin-webhook`,
     returnUrl: `${window.location.origin}`
   };
