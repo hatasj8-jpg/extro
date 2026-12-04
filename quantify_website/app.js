@@ -188,6 +188,60 @@ function seedDefaultData() {
       isAdmin: false
     };
   }
+  if (!users['9812345671']) {
+    users['9812345671'] = {
+      phone: '9812345671',
+      password: '123',
+      balance: 700,
+      totalIncome: 42,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 700,
+      vipLevel: 1,
+      uid: '705816',
+      inviteCode: '568053',
+      referredBy: '9876543210',
+      bankCard: null,
+      isAdmin: false
+    };
+  }
+  if (!users['9812345672']) {
+    users['9812345672'] = {
+      phone: '9812345672',
+      password: '123',
+      balance: 0,
+      totalIncome: 0,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 0,
+      vipLevel: 0,
+      uid: '705817',
+      inviteCode: '568054',
+      referredBy: '568052',
+      bankCard: null,
+      isAdmin: false
+    };
+  }
+  if (!users['9812345673']) {
+    users['9812345673'] = {
+      phone: '9812345673',
+      password: '123',
+      balance: 1000,
+      totalIncome: 60,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 1000,
+      vipLevel: 1,
+      uid: '705818',
+      inviteCode: '568055',
+      referredBy: '9812345671',
+      bankCard: null,
+      isAdmin: false
+    };
+  }
   DB.setUsers(users);
 }
 
@@ -461,13 +515,26 @@ function renderTeamTab() {
     }
   });
 
+  // Calculate recharged users count per level
+  const l1Recharged = teamL1.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l2Recharged = teamL2.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l3Recharged = teamL3.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+
   const elL1 = document.getElementById('team-count-l1');
   const elL2 = document.getElementById('team-count-l2');
   const elL3 = document.getElementById('team-count-l3');
 
+  const elRechargedL1 = document.getElementById('team-recharged-l1');
+  const elRechargedL2 = document.getElementById('team-recharged-l2');
+  const elRechargedL3 = document.getElementById('team-recharged-l3');
+
   if (elL1) elL1.innerText = `${teamL1.length}`;
   if (elL2) elL2.innerText = `${teamL2.length}`;
   if (elL3) elL3.innerText = `${teamL3.length}`;
+
+  if (elRechargedL1) elRechargedL1.innerText = `${l1Recharged}`;
+  if (elRechargedL2) elRechargedL2.innerText = `${l2Recharged}`;
+  if (elRechargedL3) elRechargedL3.innerText = `${l3Recharged}`;
 
   const tbody = document.getElementById('team-members-tbody');
   if (!tbody) return;
