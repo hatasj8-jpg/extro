@@ -527,11 +527,11 @@
     </div>
   </div>
 
-  <!-- MODAL 2: WITHDRAWAL (Min ₹300, 20% Tax, Mon-Fri 7 AM - 8 AM) -->
+  <!-- MODAL 2: WITHDRAWAL (USDT BEP20 - Min ₹300, 20% Tax) -->
   <div id="modal-withdrawal" class="modal-overlay">
     <div class="modal-body">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-        <h3 style="font-size:18px;">Withdrawals</h3>
+        <h3 style="font-size:18px;">Withdrawal (USDT BEP20)</h3>
         <button onclick="closeModal('modal-withdrawal')" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
       </div>
 
@@ -544,7 +544,19 @@
 
       <form onsubmit="handleWithdrawalSubmit(event)">
         <div class="form-group">
-          <label class="form-label">Withdrawal Amount (Rs)</label>
+          <label class="form-label">Network</label>
+          <div style="background:#0b1a30; border:1px solid #38bdf8; border-radius:8px; padding:10px 14px; color:#38bdf8; font-weight:700; display:flex; align-items:center; gap:8px;">
+            <i class="fa-solid fa-network-wired"></i> USDT (BEP20 - BNB Smart Chain)
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Enter BEP20 Address</label>
+          <input type="text" id="withdraw-address-input" class="form-control" placeholder="Enter your USDT BEP20 (0x...) wallet address" required style="font-family: monospace; font-size: 13px;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Withdrawal Amount (Rs / USDT)</label>
           <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Please enter withdrawal amount" min="300" required>
         </div>
 
@@ -553,14 +565,15 @@
           <input type="password" id="withdraw-password-input" class="form-control" placeholder="Please enter login password" required>
         </div>
 
-        <button type="submit" class="btn-primary-yellow">Withdrawals</button>
+        <button type="submit" class="btn-primary-yellow">Submit Withdrawal Request</button>
 
         <div class="guidelines-box" style="margin-top: 16px; margin-bottom: 20px;">
           <div class="guidelines-title"><i class="fa-solid fa-circle-info"></i> Withdrawal Guidelines:</div>
-          1. Minimum withdrawal amount is <b>Rs 300</b>.<br>
-          2. Withdrawal time: <b>7:00 AM to 9:00 AM</b>, Monday to Friday.<br>
-          3. Recharge deposit amount cannot be withdrawn directly (only daily 6% quantification profits).<br>
-          4. Platform withdrawal processing tax fee is <b>20%</b>.
+          1. Withdrawal Network: <b>USDT (BEP20)</b> only.<br>
+          2. Minimum withdrawal amount is <b>Rs 300</b> (~3.3 USDT).<br>
+          3. Ensure your BEP20 wallet address is correct (starts with 0x).<br>
+          4. Platform withdrawal processing tax fee is <b>20%</b>.<br>
+          5. All withdrawals require manual verification and approval by <b>Admin</b>.
         </div>
       </form>
     </div>

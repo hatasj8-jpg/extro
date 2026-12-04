@@ -768,8 +768,12 @@ function openModal(modalId) {
   if (modalId === 'modal-withdrawal' && currentUser) {
     const totEl = document.getElementById('withdraw-modal-tot-bal');
     const availEl = document.getElementById('withdraw-modal-avail-bal');
+    const addrEl = document.getElementById('withdraw-address-input');
     if (totEl) totEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
     if (availEl) availEl.innerText = `₹${(currentUser.balance || 0).toFixed(2)}`;
+    if (addrEl && currentUser.bep20Address) {
+      addrEl.value = currentUser.bep20Address;
+    }
   }
   modal.classList.add('active');
 }
@@ -1061,15 +1065,15 @@ async function handleRechargeSubmit(e) {
 function handleWithdrawalSubmit(e) {
   e.preventDefault();
 
-  if (!currentUser.bankCard) {
-    alert('Please bind your Bank Card before requesting a withdrawal!');
-    closeModal('modal-withdrawal');
-    openModal('modal-bank');
-    return;
-  }
-
+  const bep20AddressInput = document.getElementById('withdraw-address-input');
+  const bep20Address = bep20AddressInput ? bep20AddressInput.value.trim() : '';
   const amount = parseFloat(document.getElementById('withdraw-amount-input').value);
   const confirmPassword = document.getElementById('withdraw-password-input').value;
+
+  if (!bep20Address) {
+    alert('Please enter a valid BEP20 wallet address!');
+    return;
+  }
 
   if (confirmPassword !== currentUser.password) {
     alert('Incorrect login password!');
@@ -1089,18 +1093,20 @@ function handleWithdrawalSubmit(e) {
   const tax = amount * 0.20;
   const netAmount = amount - tax;
 
-  if (confirm(`Withdrawal Details:\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount}\n\nProceed to withdraw?`)) {
+  if (confirm(`Withdrawal Details:\nNetwork: USDT (BEP20)\nAddress: ${bep20Address}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`)) {
     currentUser.balance -= amount;
+    currentUser.bep20Address = bep20Address;
     saveUser(currentUser);
 
     const withdrawals = DB.getWithdrawals();
     const wReq = {
       id: 'W' + Date.now(),
       phone: currentUser.phone,
+      network: 'BEP20 (USDT)',
+      address: bep20Address,
       amount: amount,
       tax: tax,
       netAmount: netAmount,
-      bank: currentUser.bankCard,
       status: 'Pending',
       date: new Date().toLocaleString()
     };
@@ -1108,9 +1114,9 @@ function handleWithdrawalSubmit(e) {
     withdrawals.unshift(wReq);
     DB.setWithdrawals(withdrawals);
 
-    addTransaction(currentUser.phone, 'Withdrawal Request', -amount, 'DEBIT');
+    addTransaction(currentUser.phone, 'Withdrawal Request (BEP20)', -amount, 'DEBIT');
 
-    alert(`Withdrawal request submitted! Net ₹${netAmount.toFixed(2)} will be transferred after Bank processing.`);
+    alert(`Withdrawal request submitted successfully!\n\nNetwork: BEP20\nAddress: ${bep20Address}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`);
     closeModal('modal-withdrawal');
     renderWalletTab();
   }
@@ -1449,9 +1455,11 @@ function renderAdminWithdrawals(withdrawals) {
   }
 
   withdrawals.forEach(w => {
-    const isPending = w.status === 'Pending';
-    const isProcessing = w.status === 'Bank processing';
-    const isDone = w.status === 'Complete';
+    const isPending = w.status === 'Pending' || w.status === 'Pending Approval';
+    const isProcessing = w.status === 'Bank processing' || w.status === 'Processing';
+    const isDone = w.status === 'Complete' || w.status === 'Approved';
+
+    const walletAddr = w.address || (w.bank ? `${w.bank.name} | Acc: ${w.bank.bankAcc}` : 'Not Bound');
 
     container.innerHTML += `
       <div style="background:#152642; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; margin-bottom:10px; font-size:12px;">
@@ -1459,14 +1467,14 @@ function renderAdminWithdrawals(withdrawals) {
           <span style="font-weight:800; color:#38bdf8;">User: ${w.phone}</span>
           <span style="background:${isDone ? '#10b981' : (isProcessing ? '#3b82f6' : '#f5a623')}; color:#0b1a30; font-weight:800; padding:2px 8px; border-radius:4px; font-size:10px;">${w.status}</span>
         </div>
-        <div style="color:#e2e8f0; margin-bottom:4px;">Gross: <b>₹${w.amount}</b> | Tax 20%: <b>₹${w.tax}</b> | Net Payable: <b style="color:#10b981;">₹${w.netAmount}</b></div>
-        <div style="color:#94a3b8; font-size:11px; margin-top:4px; background:#0b1a30; padding:6px; border-radius:6px;">
-          Bank: ${w.bank ? `${w.bank.name} | Acc: ${w.bank.bankAcc} | IFSC: ${w.bank.ifsc}` : 'Not Bound'}
+        <div style="color:#e2e8f0; margin-bottom:4px;">Network: <b style="color:#f5a623;">${w.network || 'BEP20 (USDT)'}</b></div>
+        <div style="color:#e2e8f0; margin-bottom:4px; background:#0b1a30; padding:6px 8px; border-radius:6px; font-family:monospace; word-break:break-all;">
+          Address: <span style="color:#38bdf8; font-weight:bold;">${walletAddr}</span>
         </div>
+        <div style="color:#e2e8f0; margin-bottom:4px; margin-top:6px;">Gross: <b>₹${w.amount}</b> | Tax 20%: <b>₹${w.tax}</b> | Net Payable: <b style="color:#10b981;">₹${(w.netAmount || (w.amount * 0.8)).toFixed(2)}</b></div>
         <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
           <button onclick="setWithdrawalStatus('${w.id}', 'Pending')" style="background:#f59e0b; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Pending</button>
-          <button onclick="setWithdrawalStatus('${w.id}', 'Bank processing')" style="background:#3b82f6; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Bank processing</button>
-          <button onclick="setWithdrawalStatus('${w.id}', 'Complete')" style="background:#10b981; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Complete</button>
+          <button onclick="setWithdrawalStatus('${w.id}', 'Complete')" style="background:#10b981; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Approve & Complete</button>
           <button onclick="adminRejectWithdrawal('${w.id}')" style="background:#ef4444; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Reject & Refund</button>
         </div>
       </div>
