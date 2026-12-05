@@ -910,12 +910,21 @@ function switchWithdrawChannel(channel) {
   const btnBank = document.getElementById('btn-withdraw-chan-bank');
   const boxUsdt = document.getElementById('withdraw-usdt-box');
   const boxBank = document.getElementById('withdraw-bank-box');
+  const inputEl = document.getElementById('withdraw-amount-input');
 
   if (btnUsdt) btnUsdt.classList.toggle('active', channel === 'USDT');
   if (btnBank) btnBank.classList.toggle('active', channel === 'BANK');
 
   if (boxUsdt) boxUsdt.style.display = (channel === 'USDT') ? 'block' : 'none';
   if (boxBank) boxBank.style.display = (channel === 'BANK') ? 'block' : 'none';
+
+  if (inputEl) {
+    if (channel === 'USDT') {
+      inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
+    } else {
+      inputEl.placeholder = 'Minimum ₹300';
+    }
+  }
 
   if (channel === 'BANK') {
     updateBankWithdrawalView();
@@ -1269,9 +1278,16 @@ function handleWithdrawalSubmit(e) {
     return;
   }
 
-  if (!amount || amount < 300) {
-    alert('Minimum withdrawal amount is ₹300!');
-    return;
+  if (currentWithdrawChannel === 'USDT') {
+    if (!amount || amount < 1000) {
+      alert('Minimum withdrawal amount for USDT is $10 USDT (₹1,000)!');
+      return;
+    }
+  } else {
+    if (!amount || amount < 300) {
+      alert('Minimum bank withdrawal amount is ₹300!');
+      return;
+    }
   }
 
   if (amount > currentUser.balance) {
