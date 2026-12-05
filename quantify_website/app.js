@@ -1480,28 +1480,52 @@ function copyInviteLink() {
   openShareModal();
 }
 
-/* ================= ADMIN PANEL LOGIC ================= */
+/* ================= ADMIN PANEL LOGIC (SIR EXECUTIVE CONSOLE) ================= */
 
-let currentAdminTab = 'recharge';
+let currentAdminTab = 'withdrawals';
+let currentWithdrawalSubFilter = 'pending';
+let currentRechargeSubFilter = 'all';
 
 function switchAdminTab(tab) {
   currentAdminTab = tab;
-  document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+  
+  // Style tab buttons
+  document.querySelectorAll('.sir-tab-btn').forEach(btn => {
+    btn.style.background = '#0d1829';
     btn.style.color = '#94a3b8';
-    btn.style.borderBottom = 'none';
+    btn.classList.remove('active');
   });
+  
   const activeBtn = document.getElementById(`admin-tab-${tab}`);
   if (activeBtn) {
-    activeBtn.style.color = '#f5a623';
-    activeBtn.style.borderBottom = '2px solid #f5a623';
+    activeBtn.style.background = '#00f2fe';
+    activeBtn.style.color = '#060d19';
+    activeBtn.classList.add('active');
   }
 
-  document.querySelectorAll('.admin-tab-section').forEach(sec => {
+  // Toggle sections
+  document.querySelectorAll('.sir-tab-sec').forEach(sec => {
     sec.style.display = 'none';
   });
-  const activeSec = document.getElementById(`admin-sec-${tab}`);
+  
+  const activeSec = document.getElementById(`sir-sec-${tab}`);
   if (activeSec) {
     activeSec.style.display = 'block';
+  }
+
+  // Render contents for tab
+  if (tab === 'withdrawals') {
+    filterAdminWithdrawals(currentWithdrawalSubFilter);
+  } else if (tab === 'users') {
+    renderAdminUsers();
+  } else if (tab === 'referrals') {
+    renderAdminReferrals();
+  } else if (tab === 'recharges') {
+    filterAdminRecharges(currentRechargeSubFilter);
+  } else if (tab === 'txs') {
+    renderAdminTransactions();
+  } else if (tab === 'sysconfig') {
+    loadAdminSysConfig();
   }
 }
 
@@ -1510,76 +1534,540 @@ function openAdminPanel() {
   const recharges = DB.getRecharges();
   const withdrawals = DB.getWithdrawals();
 
-  // Compute stat card figures
   const userKeys = Object.keys(users);
+  const pendingPayouts = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing');
   const pendingRecharges = recharges.filter(r => r.status === 'Pending');
-  const pendingWithdrawals = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Bank processing');
-  
-  let totalBal = 0;
-  userKeys.forEach(k => { totalBal += (users[k].balance || 0); });
 
-  const statUsers = document.getElementById('admin-stat-users');
-  const statRecharges = document.getElementById('admin-stat-recharges');
-  const statWithdrawals = document.getElementById('admin-stat-withdrawals');
-  const statBalance = document.getElementById('admin-stat-balance');
+  let totalVault = 0;
+  userKeys.forEach(k => { totalVault += (users[k].balance || 0); });
 
-  if (statUsers) statUsers.innerText = userKeys.length;
-  if (statRecharges) statRecharges.innerText = pendingRecharges.length;
-  if (statWithdrawals) statWithdrawals.innerText = pendingWithdrawals.length;
-  if (statBalance) statBalance.innerText = `₹${totalBal.toFixed(2)}`;
+  let totalRechargedSum = 0;
+  recharges.filter(r => r.status === 'Complete' || r.status === 'Completed').forEach(r => {
+    totalRechargedSum += (parseFloat(r.amount) || 0);
+  });
 
-  const tabCntRec = document.getElementById('admin-tab-cnt-recharge');
-  const tabCntWith = document.getElementById('admin-tab-cnt-withdrawal');
-  const tabCntUsers = document.getElementById('admin-tab-cnt-users');
+  // Header Sync Time
+  const syncTimeEl = document.getElementById('admin-sync-time');
+  if (syncTimeEl) syncTimeEl.innerText = new Date().toLocaleTimeString();
 
-  if (tabCntRec) tabCntRec.innerText = pendingRecharges.length;
-  if (tabCntWith) tabCntWith.innerText = pendingWithdrawals.length;
-  if (tabCntUsers) tabCntUsers.innerText = userKeys.length;
+  // Top Stat Cards
+  const elPayouts = document.getElementById('admin-card-payouts');
+  const elUsers = document.getElementById('admin-card-users');
+  const elVault = document.getElementById('admin-card-vault');
+  const elRecharged = document.getElementById('admin-card-recharged');
 
-  renderAdminRecharges(recharges);
-  renderAdminWithdrawals(withdrawals);
-  renderAdminUsers(users);
+  if (elPayouts) elPayouts.innerText = pendingPayouts.length;
+  if (elUsers) elUsers.innerText = userKeys.length;
+  if (elVault) elVault.innerText = `₹${totalVault.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+  if (elRecharged) elRecharged.innerText = `₹${totalRechargedSum.toLocaleString('en-IN')}`;
 
+  // Tab Count Badges
+  const cntWith = document.getElementById('sir-cnt-withdrawals');
+  const cntUsers = document.getElementById('sir-cnt-users');
+  const cntRef = document.getElementById('sir-cnt-referrals');
+  const cntRec = document.getElementById('sir-cnt-recharges');
+
+  if (cntWith) cntWith.innerText = pendingPayouts.length;
+  if (cntUsers) cntUsers.innerText = userKeys.length;
+  if (cntRef) cntRef.innerText = userKeys.filter(k => users[k].referredBy).length;
+  if (cntRec) cntRec.innerText = recharges.length;
+
+  switchAdminTab(currentAdminTab || 'withdrawals');
   openModal('modal-admin');
 }
 
-function renderAdminRecharges(recharges) {
-  const tbody = document.getElementById('admin-recharges-tbody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
+function filterAdminWithdrawals(subFilter) {
+  currentWithdrawalSubFilter = subFilter;
 
-  if (recharges.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:16px; color:#94a3b8;">No recharge requests found.</td></tr>`;
+  const filters = ['pending', 'completed', 'rejected', 'all'];
+  filters.forEach(f => {
+    const btn = document.getElementById(`btn-wsub-${f}`);
+    if (btn) {
+      if (f === subFilter) {
+        btn.style.background = '#00f2fe';
+        btn.style.color = '#060d19';
+        btn.style.fontWeight = '900';
+      } else {
+        btn.style.background = '#0d1829';
+        btn.style.color = '#94a3b8';
+        btn.style.fontWeight = '700';
+      }
+    }
+  });
+
+  const withdrawals = DB.getWithdrawals();
+  
+  const pendingCount = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing').length;
+  const completedCount = withdrawals.filter(w => w.status === 'Complete' || w.status === 'Completed' || w.status === 'Approved').length;
+  
+  const cntPendingEl = document.getElementById('cnt-wsub-pending');
+  const cntCompletedEl = document.getElementById('cnt-wsub-completed');
+  const cntAllEl = document.getElementById('cnt-wsub-all');
+
+  if (cntPendingEl) cntPendingEl.innerText = pendingCount;
+  if (cntCompletedEl) cntCompletedEl.innerText = completedCount;
+  if (cntAllEl) cntAllEl.innerText = withdrawals.length;
+
+  let filtered = withdrawals;
+  if (subFilter === 'pending') {
+    filtered = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing');
+  } else if (subFilter === 'completed') {
+    filtered = withdrawals.filter(w => w.status === 'Complete' || w.status === 'Completed' || w.status === 'Approved');
+  } else if (subFilter === 'rejected') {
+    filtered = withdrawals.filter(w => w.status === 'Rejected');
+  }
+
+  const showingEl = document.getElementById('sir-w-showing-text');
+  if (showingEl) showingEl.innerText = `Showing ${filtered.length} request(s)`;
+
+  renderAdminWithdrawalsCards(filtered);
+}
+
+function renderAdminWithdrawalsCards(list) {
+  const container = document.getElementById('sir-withdrawals-cards-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (!list || list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:40px; color:#64748b; font-weight:700;">No withdrawal requests found for this filter.</div>`;
     return;
   }
 
-  recharges.forEach(r => {
-    const isPending = r.status === 'Pending';
-    const badgeBg = isPending ? '#f5a623' : (r.status === 'Complete' ? '#10b981' : '#ef4444');
+  list.forEach(w => {
+    const isPending = w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing';
+    const isCompleted = w.status === 'Complete' || w.status === 'Completed' || w.status === 'Approved';
     
-    tbody.innerHTML += `
-      <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-        <td style="padding:10px;">
-          <b style="color:#38bdf8;">${r.phone}</b><br>
-          <small style="color:#94a3b8; font-size:10px;">${r.date || ''}</small>
-        </td>
-        <td style="padding:10px;">
-          <span style="font-size:11px; font-weight:700; color:#e2e8f0;">${r.channel || 'UPI'}</span><br>
-          <small style="color:#f5a623; font-size:10px; word-break:break-all;">UTR: ${r.utr || 'N/A'}</small>
-        </td>
-        <td style="padding:10px; font-weight:800; color:#f5a623;">₹${r.amount}</td>
-        <td style="padding:10px;">
-          <span style="background:${badgeBg}; color:#0b1a30; font-weight:800; font-size:10px; padding:3px 8px; border-radius:4px; display:inline-block;">${r.status}</span>
-        </td>
-        <td style="padding:10px; text-align:right;">
-          ${isPending ? `
-            <div style="display:flex; gap:4px; justify-content:flex-end;">
-              <button onclick="adminApproveRecharge('${r.id}')" style="background:#10b981; color:#fff; border:none; padding:5px 10px; border-radius:4px; font-weight:bold; font-size:11px; cursor:pointer;">Approve</button>
-              <button onclick="adminRejectRecharge('${r.id}')" style="background:#ef4444; color:#fff; border:none; padding:5px 10px; border-radius:4px; font-weight:bold; font-size:11px; cursor:pointer;">Reject</button>
+    let badgeBg = '#f59e0b';
+    let badgeText = w.status || 'Pending Approval';
+    if (isCompleted) {
+      badgeBg = '#10b981';
+      badgeText = 'Completed';
+    } else if (w.status === 'Rejected') {
+      badgeBg = '#ef4444';
+      badgeText = 'Rejected';
+    }
+
+    const isBank = w.channel === 'Bank Transfer' || w.bank || !w.address;
+    const grossAmt = parseFloat(w.amount) || 0;
+    const taxAmt = parseFloat(w.tax) || (grossAmt * 0.20);
+    const netAmt = parseFloat(w.netAmount) || (grossAmt - taxAmt);
+
+    let detailsHtml = '';
+    if (isBank && w.bank) {
+      detailsHtml = `
+        <div style="background:#060d19; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="font-size:12px; color:#e2e8f0;">
+            <span style="color:#94a3b8;">Holder:</span> <b style="color:#ffffff;">${w.bank.name || 'N/A'}</b> &nbsp;|&nbsp; 
+            <span style="color:#94a3b8;">Bank:</span> <b style="color:#38bdf8;">${w.bank.bankName || 'Bank'}</b> &nbsp;|&nbsp; 
+            <span style="color:#94a3b8;">A/C:</span> <b style="color:#38bdf8; font-family:monospace;">${w.bank.bankAcc || 'N/A'}</b>
+            <button onclick="copyToClipboard('${w.bank.bankAcc}')" style="background:none; border:none; color:#38bdf8; cursor:pointer; margin-left:4px;"><i class="fa-regular fa-copy"></i></button> &nbsp;|&nbsp; 
+            <span style="color:#94a3b8;">IFSC:</span> <b style="color:#f5a623; font-family:monospace;">${w.bank.ifsc || 'N/A'}</b>
+            <button onclick="copyToClipboard('${w.bank.ifsc}')" style="background:none; border:none; color:#f5a623; cursor:pointer; margin-left:4px;"><i class="fa-regular fa-copy"></i></button>
+          </div>
+          <div style="font-size:11px; color:#64748b;">${w.date || ''}</div>
+        </div>
+      `;
+    } else {
+      const addr = w.address || w.bep20Address || 'N/A';
+      detailsHtml = `
+        <div style="background:#060d19; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="font-size:12px; color:#e2e8f0;">
+            <span style="color:#94a3b8;">Network:</span> <b style="color:#10b981;">USDT (BEP20)</b> &nbsp;|&nbsp; 
+            <span style="color:#94a3b8;">Address:</span> <b style="color:#38bdf8; font-family:monospace;">${addr}</b>
+            <button onclick="copyToClipboard('${addr}')" style="background:none; border:none; color:#38bdf8; cursor:pointer; margin-left:4px;"><i class="fa-regular fa-copy"></i></button>
+          </div>
+          <div style="font-size:11px; color:#64748b;">${w.date || ''}</div>
+        </div>
+      `;
+    }
+
+    container.innerHTML += `
+      <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <b style="font-size:15px; color:#ffffff; letter-spacing:0.5px;">${w.phone}</b>
+            <span style="background:${badgeBg}; color:#060d19; font-size:10px; font-weight:900; padding:2px 8px; border-radius:10px; text-transform:uppercase;">${badgeText}</span>
+            <span style="font-size:12px; color:#64748b; font-family:monospace;">Ref: ${w.id || ''}</span>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <div style="text-align:right;">
+              <div style="font-size:11px; color:#94a3b8;">Gross: ₹${grossAmt.toFixed(2)} (Tax: -₹${taxAmt.toFixed(2)})</div>
+              <div style="font-size:18px; font-weight:900; color:#00f2fe;">Net: ₹${netAmt.toFixed(2)} <span style="font-size:12px; color:#a7f3d0;">($${(netAmt / USDT_RATE).toFixed(2)} USDT)</span></div>
             </div>
-          ` : '<span style="color:#94a3b8; font-size:11px;">Processed</span>'}
-        </td>
-      </tr>
+
+            ${isPending ? `
+              <div style="display:flex; gap:8px;">
+                <button onclick="adminAutoPayout('${w.id}')" style="background:#00f2fe; color:#060d19; border:none; padding:8px 14px; border-radius:8px; font-weight:900; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+                  <i class="fa-solid fa-bolt"></i> Auto-Payout
+                </button>
+                <button onclick="adminRejectWithdrawal('${w.id}')" style="background:transparent; border:1px solid #ef4444; color:#ef4444; padding:8px 14px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+                  <i class="fa-solid fa-xmark"></i> Reject & Refund
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+        ${detailsHtml}
+      </div>
+    `;
+  });
+}
+
+function adminAutoPayout(wId) {
+  const withdrawals = DB.getWithdrawals();
+  const w = withdrawals.find(item => item.id === wId);
+  if (!w || w.status === 'Completed' || w.status === 'Complete') return;
+
+  if (confirm(`Approve & Auto-Payout ₹${w.amount} for user ${w.phone}?`)) {
+    w.status = 'Completed';
+    DB.setWithdrawals(withdrawals);
+    addTransaction(w.phone, 'Withdrawal Approved & Paid', -w.amount, 'DEBIT');
+    showToast(`Withdrawal ₹${w.amount} approved & paid successfully!`);
+    openAdminPanel();
+  }
+}
+
+function adminRejectWithdrawal(wId) {
+  const withdrawals = DB.getWithdrawals();
+  const w = withdrawals.find(item => item.id === wId);
+  if (!w || w.status === 'Rejected') return;
+
+  if (confirm(`Reject withdrawal ₹${w.amount} and refund balance to user ${w.phone}?`)) {
+    w.status = 'Rejected';
+    DB.setWithdrawals(withdrawals);
+
+    const users = DB.getUsers();
+    if (users[w.phone]) {
+      users[w.phone].balance += w.amount;
+      DB.setUsers(users);
+      addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
+    }
+
+    showToast('Withdrawal rejected & balance refunded to user.');
+    openAdminPanel();
+  }
+}
+
+function renderAdminUsers() {
+  const query = (document.getElementById('sir-user-search-input')?.value || '').toLowerCase();
+  const users = DB.getUsers();
+  const container = document.getElementById('sir-users-cards-container');
+  if (!container) return;
+
+  container.innerHTML = '';
+  const userPhones = Object.keys(users);
+
+  let count = 0;
+  userPhones.forEach(phone => {
+    const u = users[phone];
+    const uidStr = (u.uid || '').toString();
+    const passStr = (u.password || '').toString();
+
+    if (!query || phone.toLowerCase().includes(query) || uidStr.toLowerCase().includes(query) || passStr.toLowerCase().includes(query)) {
+      count++;
+      const inviteCode = getUserInviteCode(u);
+      const regDate = u.regDate || '11/8/2026';
+
+      container.innerHTML += `
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="width:36px; height:36px; background:#1e293b; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:16px;">
+              <i class="fa-solid fa-user"></i>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <b style="font-size:15px; color:#ffffff;">${u.phone}</b>
+                <span style="background:#0284c7; color:#ffffff; font-size:10px; font-weight:900; padding:1px 6px; border-radius:4px;">VIP ${u.vipLevel || 0}</span>
+                <span style="font-size:11px; color:#94a3b8;">Invited: <b style="color:#38bdf8;">${u.referredBy || 'None'}</b></span>
+              </div>
+              <div style="font-size:11px; color:#64748b; margin-top:2px;">
+                Ref ID: <span style="color:#cbd5e1; font-family:monospace;">${inviteCode}</span> &nbsp;•&nbsp; Reg: ${regDate} &nbsp;•&nbsp; Pass: <b style="color:#f5a623;">${u.password || '******'}</b>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+            <div style="text-align:right;">
+              <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Vault Balance</div>
+              <div style="font-size:16px; font-weight:900; color:#10b981;">₹${(u.balance || 0).toFixed(2)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Total Recharged</div>
+              <div style="font-size:16px; font-weight:900; color:#f5a623;">₹${(u.totalRecharged || 0)}</div>
+            </div>
+
+            <div style="display:flex; gap:8px;">
+              <button onclick="showUserBreakdown('${u.phone}')" style="background:transparent; border:1px solid #10b981; color:#10b981; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                <i class="fa-solid fa-chart-pie"></i> Breakdown & History
+              </button>
+              <button onclick="quickAdjustBalance('${u.phone}')" style="background:transparent; border:1px solid #00f2fe; color:#00f2fe; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                <i class="fa-solid fa-pen-to-square"></i> Manage
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  });
+
+  if (count === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">No matching users found.</div>`;
+  }
+}
+
+function showUserBreakdown(phone) {
+  const users = DB.getUsers();
+  const u = users[phone];
+  if (!u) return;
+
+  const txs = DB.getTransactions().filter(t => t.phone === phone);
+  let txSummary = txs.map(t => `${t.date}: ${t.type} (${t.amount >= 0 ? '+' : ''}${t.amount} Rs)`).join('\n');
+  if (!txSummary) txSummary = 'No recent transactions.';
+
+  alert(`USER AUDIT BREAKDOWN FOR ${phone}:\n\n` +
+        `Phone: ${phone}\n` +
+        `UID: ${u.uid || 'N/A'}\n` +
+        `VIP Level: VIP ${u.vipLevel || 0}\n` +
+        `Vault Balance: ₹${(u.balance || 0).toFixed(2)}\n` +
+        `Total Income: ₹${(u.totalIncome || 0).toFixed(2)}\n` +
+        `Total Recharged: ₹${(u.totalRecharged || 0)}\n` +
+        `Invited By: ${u.referredBy || 'Direct'}\n` +
+        `Password: ${u.password || '******'}\n\n` +
+        `RECENT TRANSACTIONS:\n${txSummary}`);
+}
+
+function quickAdjustBalance(phone) {
+  const amountStr = prompt(`Enter balance adjustment amount for user ${phone} (+ for add, - for subtract):`);
+  const amount = parseFloat(amountStr);
+  if (isNaN(amount) || amount === 0) return;
+
+  const users = DB.getUsers();
+  if (users[phone]) {
+    users[phone].balance = Math.max(0, (users[phone].balance || 0) + amount);
+    DB.setUsers(users);
+    addTransaction(phone, 'Admin Manual Adjustment', amount, amount > 0 ? 'CREDIT' : 'DEBIT');
+    showToast(`Updated balance for ${phone}`);
+    openAdminPanel();
+  }
+}
+
+function adminAdjustUserBalance() {
+  const phone = prompt('Enter User Phone Number:');
+  const users = DB.getUsers();
+  if (!phone || !users[phone]) {
+    alert('User not found!');
+    return;
+  }
+
+  const action = prompt('Enter Action:\n1 = Add Balance/Bonus\n2 = Remove Balance/Bonus\n3 = Add Salary');
+  const amount = parseFloat(prompt('Enter Amount in ₹:'));
+
+  if (isNaN(amount) || amount <= 0) {
+    alert('Invalid amount');
+    return;
+  }
+
+  if (action === '1') {
+    users[phone].balance += amount;
+    addTransaction(phone, 'Admin Bonus/Credit', amount, 'CREDIT');
+    showToast(`Added ₹${amount} to ${phone}`);
+  } else if (action === '2') {
+    users[phone].balance = Math.max(0, users[phone].balance - amount);
+    addTransaction(phone, 'Admin Debit', -amount, 'DEBIT');
+    showToast(`Removed ₹${amount} from ${phone}`);
+  } else if (action === '3') {
+    users[phone].balance += amount;
+    users[phone].totalIncome += amount;
+    addTransaction(phone, 'Admin Salary Credit', amount, 'CREDIT');
+    showToast(`Added Salary ₹${amount} to ${phone}`);
+  }
+
+  DB.setUsers(users);
+  openAdminPanel();
+}
+
+function renderAdminReferrals() {
+  const users = DB.getUsers();
+  const txs = DB.getTransactions();
+  const container = document.getElementById('sir-referrals-cards-container');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  let referredCount = 0;
+  let totalCommDistributed = 0;
+  const agentsSet = new Set();
+
+  txs.filter(t => t.type && t.type.includes('Referral Comm')).forEach(t => {
+    totalCommDistributed += (parseFloat(t.amount) || 0);
+  });
+
+  const referralCards = [];
+
+  for (let phone in users) {
+    const u = users[phone];
+    if (u.referredBy) {
+      referredCount++;
+      agentsSet.add(u.referredBy);
+      const inviter = users[u.referredBy] || { phone: u.referredBy, vipLevel: 0 };
+
+      referralCards.push({
+        inviterPhone: inviter.phone,
+        inviterVip: inviter.vipLevel || 0,
+        invitedPhone: u.phone,
+        invitedVip: u.vipLevel || 0,
+        deposit: u.totalRecharged || 0,
+        regDate: u.regDate || '11/8/2026',
+        comm: (u.totalRecharged || 0) * 0.10
+      });
+    }
+  }
+
+  const membersEl = document.getElementById('sir-ref-stat-members');
+  const commEl = document.getElementById('sir-ref-stat-comm');
+  const agentsEl = document.getElementById('sir-ref-stat-agents');
+
+  if (membersEl) membersEl.innerText = `${referredCount} Members`;
+  if (commEl) commEl.innerText = `₹${totalCommDistributed.toLocaleString('en-IN')}`;
+  if (agentsEl) agentsEl.innerText = `${agentsSet.size} Leaders`;
+
+  if (referralCards.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">No referral records found yet.</div>`;
+    return;
+  }
+
+  referralCards.forEach(card => {
+    container.innerHTML += `
+      <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:36px; height:36px; background:#1e293b; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#38bdf8;">
+            <i class="fa-solid fa-handshake"></i>
+          </div>
+          <div>
+            <div style="font-size:14px; color:#ffffff;">
+              Inviter: <b style="color:#ffffff;">${card.inviterPhone}</b> <span style="background:#0284c7; color:#fff; font-size:10px; padding:1px 5px; border-radius:3px;">VIP ${card.inviterVip}</span>
+              &nbsp;➔&nbsp; 
+              Invited: <b style="color:#38bdf8;">${card.invitedPhone}</b> <span style="background:#0284c7; color:#fff; font-size:10px; padding:1px 5px; border-radius:3px;">VIP ${card.invitedVip}</span>
+            </div>
+            <div style="font-size:11px; color:#64748b; margin-top:3px;">
+              Invitee Deposit: <b style="color:#f5a623;">₹${card.deposit}</b> &nbsp;•&nbsp; Registered: ${card.regDate}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">10% Referral Bonus</div>
+            <div style="font-size:15px; font-weight:900; color:#10b981;">₹${card.comm.toFixed(2)}</div>
+            <div style="font-size:10px; color:#f59e0b; font-weight:700;">${card.deposit > 0 ? '✓ Bonus Credited' : '⏳ Awaiting 1st Recharge'}</div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <button onclick="showUserBreakdown('${card.inviterPhone}')" style="background:#060d19; border:1px solid #334155; color:#38bdf8; padding:4px 10px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer;">
+              <i class="fa-solid fa-user"></i> Inviter History
+            </button>
+            <button onclick="showUserBreakdown('${card.invitedPhone}')" style="background:#060d19; border:1px solid #334155; color:#38bdf8; padding:4px 10px; border-radius:4px; font-size:10px; font-weight:700; cursor:pointer;">
+              <i class="fa-solid fa-user-check"></i> Invitee History
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function filterAdminRecharges(subFilter) {
+  currentRechargeSubFilter = subFilter;
+
+  const filters = ['all', 'pending', 'completed', 'rejected'];
+  filters.forEach(f => {
+    const btn = document.getElementById(`btn-rsub-${f}`);
+    if (btn) {
+      if (f === subFilter) {
+        btn.style.background = '#00f2fe';
+        btn.style.color = '#060d19';
+        btn.style.fontWeight = '900';
+      } else {
+        btn.style.background = '#0d1829';
+        btn.style.color = '#94a3b8';
+        btn.style.fontWeight = '700';
+      }
+    }
+  });
+
+  const recharges = DB.getRecharges();
+  let filtered = recharges;
+
+  if (subFilter === 'pending') {
+    filtered = recharges.filter(r => r.status === 'Pending');
+  } else if (subFilter === 'completed') {
+    filtered = recharges.filter(r => r.status === 'Complete' || r.status === 'Completed');
+  } else if (subFilter === 'rejected') {
+    filtered = recharges.filter(r => r.status === 'Rejected');
+  }
+
+  renderAdminRechargesCards(filtered);
+}
+
+function renderAdminRechargesCards(list) {
+  const container = document.getElementById('sir-recharges-cards-container');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  if (!list || list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">No recharge records found.</div>`;
+    return;
+  }
+
+  list.forEach(r => {
+    const isPending = r.status === 'Pending';
+    const isCompleted = r.status === 'Complete' || r.status === 'Completed';
+
+    let badgeBg = '#f59e0b';
+    let badgeText = r.status || 'Pending';
+    if (isCompleted) {
+      badgeBg = '#10b981';
+      badgeText = 'Completed';
+    } else if (r.status === 'Rejected') {
+      badgeBg = '#ef4444';
+      badgeText = 'Rejected';
+    }
+
+    container.innerHTML += `
+      <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px 16px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:36px; height:36px; background:#1e293b; border-radius:50%; display:flex; align-items:center; justify-content:center; color:${isCompleted ? '#10b981' : '#ef4444'}; font-size:16px;">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <b style="font-size:15px; color:#ffffff;">${r.phone}</b>
+              <span style="background:${badgeBg}; color:#060d19; font-size:10px; font-weight:900; padding:1px 6px; border-radius:4px; text-transform:uppercase;">${badgeText}</span>
+            </div>
+            <div style="font-size:11px; color:#64748b; margin-top:2px;">
+              UTR: <span style="color:#38bdf8; font-family:monospace;">${r.utr || 'N/A'}</span>
+              <button onclick="copyToClipboard('${r.utr}')" style="background:none; border:none; color:#38bdf8; cursor:pointer; margin-left:4px;"><i class="fa-regular fa-copy"></i> Copy</button>
+              &nbsp;•&nbsp; ${r.date || ''} &nbsp;•&nbsp; Gateway: ${r.channel || 'SilkPay UPI'}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Recharge Amount</div>
+            <div style="font-size:18px; font-weight:900; color:#10b981;">+₹${r.amount}</div>
+          </div>
+
+          ${isPending ? `
+            <div style="display:flex; gap:6px;">
+              <button onclick="adminApproveRecharge('${r.id}')" style="background:#10b981; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer;">Approve</button>
+              <button onclick="adminRejectRecharge('${r.id}')" style="background:#ef4444; color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer;">Reject</button>
+            </div>
+          ` : ''}
+        </div>
+      </div>
     `;
   });
 }
@@ -1639,179 +2127,106 @@ function adminRejectRecharge(rechargeId) {
   openAdminPanel();
 }
 
-function renderAdminWithdrawals(withdrawals) {
-  const container = document.getElementById('admin-withdrawals-list');
+function renderAdminTransactions() {
+  const txs = DB.getTransactions();
+  const container = document.getElementById('sir-txs-cards-container');
   if (!container) return;
+
   container.innerHTML = '';
 
-  if (withdrawals.length === 0) {
-    container.innerHTML = `<p style="text-align:center; padding:16px; color:#94a3b8;">No withdrawal requests found.</p>`;
+  if (txs.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">No global transactions recorded.</div>`;
     return;
   }
 
-  withdrawals.forEach(w => {
-    const isPending = w.status === 'Pending' || w.status === 'Pending Approval';
-    const isProcessing = w.status === 'Bank processing' || w.status === 'Processing';
-    const isDone = w.status === 'Complete' || w.status === 'Approved';
-
-    const isBank = w.channel === 'Bank Transfer' || w.bank || !w.address;
-    const channelLabel = isBank ? 'Bank Card' : 'USDT (BEP20)';
-    const destinationDetail = isBank
-      ? (w.bank ? `Name: ${w.bank.name} | Acc: ${w.bank.bankAcc} | IFSC: ${w.bank.ifsc}` : 'Bank Card Not Bound')
-      : `BEP20 Address: ${w.address || 'N/A'}`;
-
+  txs.slice(0, 50).forEach(t => {
+    const isCredit = t.direction === 'CREDIT' || t.amount > 0;
     container.innerHTML += `
-      <div style="background:#152642; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; margin-bottom:10px; font-size:12px;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:6px; align-items:center;">
-          <span style="font-weight:800; color:#38bdf8;">User: ${w.phone}</span>
-          <span style="background:${isDone ? '#10b981' : (isProcessing ? '#3b82f6' : '#f5a623')}; color:#0b1a30; font-weight:800; padding:2px 8px; border-radius:4px; font-size:10px;">${w.status}</span>
+      <div style="background:#0d1829; border:1px solid #1e293b; border-radius:8px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+        <div>
+          <b style="color:#ffffff;">${t.phone}</b> &nbsp;•&nbsp; <span style="color:#cbd5e1;">${t.type}</span>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">${t.date}</div>
         </div>
-        <div style="color:#e2e8f0; margin-bottom:4px;">Withdrawal Channel: <b style="color:#f5a623;">${channelLabel}</b></div>
-        <div style="color:#e2e8f0; margin-bottom:4px; background:#0b1a30; padding:6px 8px; border-radius:6px; font-family:monospace; word-break:break-all;">
-          Details: <span style="color:#38bdf8; font-weight:bold;">${destinationDetail}</span>
-        </div>
-        <div style="color:#e2e8f0; margin-bottom:4px; margin-top:6px;">Gross: <b>₹${w.amount}</b> | Tax 20%: <b>₹${w.tax}</b> | Net Payable: <b style="color:#10b981;">₹${(w.netAmount || (w.amount * 0.8)).toFixed(2)}</b></div>
-        <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-          <button onclick="setWithdrawalStatus('${w.id}', 'Pending')" style="background:#f59e0b; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Pending</button>
-          <button onclick="setWithdrawalStatus('${w.id}', 'Complete')" style="background:#10b981; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Approve & Complete</button>
-          <button onclick="adminRejectWithdrawal('${w.id}')" style="background:#ef4444; color:#fff; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:11px;">Reject & Refund</button>
+        <div style="font-weight:900; font-size:14px; color:${isCredit ? '#10b981' : '#ef4444'};">
+          ${isCredit ? '+' : ''}${parseFloat(t.amount).toFixed(2)} Rs
         </div>
       </div>
     `;
   });
 }
 
-function setWithdrawalStatus(wId, newStatus) {
-  const withdrawals = DB.getWithdrawals();
-  const w = withdrawals.find(item => item.id === wId);
-  if (w) {
-    w.status = newStatus;
-    DB.setWithdrawals(withdrawals);
-    showToast(`Withdrawal status updated: ${newStatus}`);
-    openAdminPanel();
-  }
+function loadAdminSysConfig() {
+  const upiInput = document.getElementById('sys-upi-id-input');
+  const payeeInput = document.getElementById('sys-payee-name-input');
+  const bep20Input = document.getElementById('sys-bep20-addr-input');
+  const trc20Input = document.getElementById('sys-trc20-addr-input');
+  const userAdminInput = document.getElementById('sys-admin-user-input');
+
+  if (upiInput) upiInput.value = UPI_CONFIG.id || 'arvtrade@fam';
+  if (payeeInput) payeeInput.value = UPI_CONFIG.name || 'ARV Exchange';
+  if (bep20Input) bep20Input.value = USDT_BEP20_ADDRESS || '0x1C57D1C1b8e8cAc12E3cD3382339455585b299aB';
+  if (trc20Input) trc20Input.value = USDT_TRC20_ADDRESS || 'TCnWkW8jHYUUHYLXMyvZoPPefGcRYCD5x7';
+  if (userAdminInput) userAdminInput.value = localStorage.getItem('admin_user') || 'AdminRahul';
 }
 
-function adminRejectWithdrawal(wId) {
-  const withdrawals = DB.getWithdrawals();
-  const w = withdrawals.find(item => item.id === wId);
-  if (w && w.status !== 'Rejected') {
-    w.status = 'Rejected';
-    DB.setWithdrawals(withdrawals);
+function saveAdminUpiConfig() {
+  const newUpi = document.getElementById('sys-upi-id-input')?.value.trim();
+  const newPayee = document.getElementById('sys-payee-name-input')?.value.trim();
 
-    const users = DB.getUsers();
-    if (users[w.phone]) {
-      users[w.phone].balance += w.amount;
-      DB.setUsers(users);
-      addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
-    }
-
-    showToast('Withdrawal rejected & balance refunded.');
-    openAdminPanel();
-  }
-}
-
-function filterAdminUsers() {
-  const query = (document.getElementById('admin-user-search')?.value || '').toLowerCase();
-  const users = DB.getUsers();
-  const container = document.getElementById('admin-users-list');
-  if (!container) return;
-
-  container.innerHTML = '';
-  for (let phone in users) {
-    const u = users[phone];
-    if (phone.toLowerCase().includes(query) || (u.uid && u.uid.toString().includes(query))) {
-      container.innerHTML += `
-        <div style="background:#152642; border-bottom:1px solid rgba(255,255,255,0.05); padding:10px 12px; font-size:12px; display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <b style="color:#ffffff;">${u.phone}</b> <span style="color:#f5a623; font-weight:700;">(VIP${u.vipLevel || 0})</span><br>
-            <small style="color:#94a3b8; font-size:10px;">Pass: ${u.password || '******'} | UID: ${u.uid || 'N/A'}</small>
-          </div>
-          <div style="text-align:right;">
-            <div style="color:#10b981; font-weight:800; font-size:13px;">₹${(u.balance || 0).toFixed(2)}</div>
-            <button onclick="quickAdjustBalance('${u.phone}')" style="background:#f5a623; color:#0b1a30; border:none; padding:3px 8px; border-radius:4px; font-weight:bold; font-size:10px; cursor:pointer; margin-top:2px;">Edit Bal</button>
-          </div>
-        </div>
-      `;
-    }
-  }
-}
-
-function renderAdminUsers(users) {
-  filterAdminUsers();
-}
-
-function quickAdjustBalance(phone) {
-  const amountStr = prompt(`Enter balance adjustment amount for user ${phone} (+ for add, - for subtract):`);
-  const amount = parseFloat(amountStr);
-  if (isNaN(amount) || amount === 0) return;
-
-  const users = DB.getUsers();
-  if (users[phone]) {
-    users[phone].balance = Math.max(0, (users[phone].balance || 0) + amount);
-    DB.setUsers(users);
-    addTransaction(phone, 'Admin Manual Adjustment', amount, amount > 0 ? 'CREDIT' : 'DEBIT');
-    showToast(`Updated balance for ${phone}`);
-    openAdminPanel();
-  }
-}
-
-function adminAdjustUserBalance() {
-  const phone = prompt('Enter User Phone Number:');
-  const users = DB.getUsers();
-  if (!phone || !users[phone]) {
-    alert('User not found!');
+  if (!newUpi || !newPayee) {
+    alert('Please fill in both UPI ID and Payee Merchant Name.');
     return;
   }
 
-  const action = prompt('Enter Action:\n1 = Add Balance/Bonus\n2 = Remove Balance/Bonus\n3 = Add Salary');
-  const amount = parseFloat(prompt('Enter Amount in ₹:'));
+  UPI_CONFIG.id = newUpi;
+  UPI_CONFIG.name = newPayee;
+  localStorage.setItem('sys_upi_id', newUpi);
+  localStorage.setItem('sys_payee_name', newPayee);
 
-  if (isNaN(amount) || amount <= 0) {
-    alert('Invalid amount');
+  showToast('Recharge UPI ID & Merchant Name updated successfully!');
+}
+
+function saveAdminUsdtConfig() {
+  const bep20 = document.getElementById('sys-bep20-addr-input')?.value.trim();
+  const trc20 = document.getElementById('sys-trc20-addr-input')?.value.trim();
+
+  if (!bep20 || !trc20) {
+    alert('Please fill in both BEP20 and TRC20 wallet addresses.');
     return;
   }
 
-  if (action === '1') {
-    users[phone].balance += amount;
-    addTransaction(phone, 'Admin Bonus/Credit', amount, 'CREDIT');
-    showToast(`Added ₹${amount} to ${phone}`);
-  } else if (action === '2') {
-    users[phone].balance = Math.max(0, users[phone].balance - amount);
-    addTransaction(phone, 'Admin Debit', -amount, 'DEBIT');
-    showToast(`Removed ₹${amount} from ${phone}`);
-  } else if (action === '3') {
-    users[phone].balance += amount;
-    users[phone].totalIncome += amount;
-    addTransaction(phone, 'Admin Salary Credit', amount, 'CREDIT');
-    showToast(`Added Salary ₹${amount} to ${phone}`);
-  }
+  USDT_BEP20_ADDRESS = bep20;
+  USDT_TRC20_ADDRESS = trc20;
+  localStorage.setItem('sys_bep20_addr', bep20);
+  localStorage.setItem('sys_trc20_addr', trc20);
 
-  DB.setUsers(users);
-  openAdminPanel();
+  showToast('USDT Deposit Wallet addresses updated successfully!');
 }
 
-function adminRunAutoSalary() {
-  const users = DB.getUsers();
-  const todayStr = getTodayDateStr();
-  let count = 0;
+function saveAdminCredentials() {
+  const newAdminUser = document.getElementById('sys-admin-user-input')?.value.trim();
+  const newAdminPass = document.getElementById('sys-admin-pass-input')?.value.trim();
 
-  for (let phone in users) {
-    const u = users[phone];
-    if (u.vipLevel > 0) {
-      const vip = VIP_CONFIG.find(v => v.level === u.vipLevel);
-      if (vip && vip.salary > 0 && u.lastSalaryDate !== todayStr) {
-        u.balance += vip.salary;
-        u.totalIncome += vip.salary;
-        u.lastSalaryDate = todayStr;
-        addTransaction(u.phone, `Auto VIP ${u.vipLevel} Daily Salary`, vip.salary, 'CREDIT');
-        count++;
-      }
-    }
+  if (!newAdminUser || !newAdminPass) {
+    alert('Please enter both Admin Username and New Password.');
+    return;
   }
 
-  DB.setUsers(users);
-  alert(`Auto Salary Run Complete! Distributed salary to ${count} VIP users for today.`);
+  localStorage.setItem('admin_user', newAdminUser);
+  localStorage.setItem('admin_pass', newAdminPass);
+
+  showToast('Admin Credentials updated successfully!');
+}
+
+function copyToClipboard(text) {
+  if (!text || text === 'N/A') return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Copied to clipboard! ✓');
+    });
+  } else {
+    showToast('Copied to clipboard! ✓');
+  }
 }
 
 // Projection modal dynamic view

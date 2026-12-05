@@ -865,108 +865,234 @@
 
 
 
-  <!-- MODAL 8: FULL ADMIN PANEL (Redesigned Dashboard) -->
+  <!-- MODAL 8: SIR EXECUTIVE CONSOLE (Full Master Control Admin Panel) -->
   <div id="modal-admin" class="modal-overlay">
-    <div class="modal-body" style="max-width: 600px; background: #0b1a30; color: #ffffff; border: 1px solid #1e293b; max-height: 92vh; border-radius: 16px; padding: 20px;">
+    <div class="modal-body" style="width:98%; max-width:1280px; max-height:95vh; background:#060d19; color:#f1f5f9; border:1px solid #1e293b; border-radius:16px; padding:20px; overflow-y:auto; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">
       
-      <!-- Admin Header -->
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 16px;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <div style="width:36px; height:36px; background:rgba(245, 166, 35, 0.2); border-radius:8px; display:flex; align-items:center; justify-content:center; color:#f5a623; font-size:18px;">
-            <i class="fa-solid fa-user-shield"></i>
+      <!-- Top Console Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:14px; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:40px; height:40px; background:linear-gradient(135deg, #0284c7, #00f2fe); border-radius:10px; display:flex; align-items:center; justify-content:center; color:#060d19; font-size:20px; font-weight:900;">
+            👑
           </div>
           <div>
-            <h3 style="font-size:16px; font-weight:800; color:#ffffff; margin:0;">Extro Admin Control Panel</h3>
-            <span style="font-size:10px; color:#f5a623; text-transform:uppercase; letter-spacing:0.5px;">Manual Deposit & System Management</span>
+            <h2 style="font-size:18px; font-weight:900; color:#ffffff; margin:0; letter-spacing:0.5px; text-transform:uppercase;">SIR EXECUTIVE CONSOLE</h2>
+            <div style="font-size:11px; color:#38bdf8; font-weight:600; display:flex; align-items:center; gap:6px; margin-top:2px;">
+              <span style="width:6px; height:6px; background:#10b981; border-radius:50%; display:inline-block;"></span>
+              Live Platform Master Control • Sync: <span id="admin-sync-time">10:28:10 PM</span>
+            </div>
           </div>
         </div>
-        <button onclick="closeModal('modal-admin')" style="background:rgba(255,255,255,0.1); border:none; color:#ffffff; width:30px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">&times;</button>
-      </div>
 
-      <!-- Stat Cards Grid -->
-      <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:16px;">
-        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
-          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Total Users</div>
-          <div id="admin-stat-users" style="font-size:20px; font-weight:900; color:#38bdf8; margin-top:2px;">0</div>
-        </div>
-        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
-          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Pending Recharges</div>
-          <div id="admin-stat-recharges" style="font-size:20px; font-weight:900; color:#f5a623; margin-top:2px;">0</div>
-        </div>
-        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
-          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Pending Withdrawals</div>
-          <div id="admin-stat-withdrawals" style="font-size:20px; font-weight:900; color:#ef4444; margin-top:2px;">0</div>
-        </div>
-        <div style="background:#152642; border-radius:10px; padding:12px; border:1px solid rgba(255,255,255,0.05);">
-          <div style="font-size:11px; color:#94a3b8; font-weight:600;">Total User Balances</div>
-          <div id="admin-stat-balance" style="font-size:20px; font-weight:900; color:#10b981; margin-top:2px;">₹0.00</div>
-        </div>
-      </div>
-
-      <!-- Admin Navigation Tabs -->
-      <div style="display:flex; border-bottom:1px solid rgba(255,255,255,0.1); margin-bottom:14px; gap:4px; overflow-x:auto;">
-        <button type="button" class="admin-tab-btn active" id="admin-tab-recharge" onclick="switchAdminTab('recharge')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#f5a623; border-bottom:2px solid #f5a623; cursor:pointer; white-space:nowrap;">
-          <i class="fa-solid fa-download"></i> Recharges (<span id="admin-tab-cnt-recharge">0</span>)
-        </button>
-        <button type="button" class="admin-tab-btn" id="admin-tab-withdrawal" onclick="switchAdminTab('withdrawal')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
-          <i class="fa-solid fa-upload"></i> Withdrawals (<span id="admin-tab-cnt-withdrawal">0</span>)
-        </button>
-        <button type="button" class="admin-tab-btn" id="admin-tab-users" onclick="switchAdminTab('users')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
-          <i class="fa-solid fa-users"></i> Users (<span id="admin-tab-cnt-users">0</span>)
-        </button>
-        <button type="button" class="admin-tab-btn" id="admin-tab-tools" onclick="switchAdminTab('tools')" style="padding:8px 12px; font-size:12px; font-weight:700; background:none; border:none; color:#94a3b8; cursor:pointer; white-space:nowrap;">
-          <i class="fa-solid fa-sliders"></i> Tools
-        </button>
-      </div>
-
-      <!-- TAB 1: RECHARGES -->
-      <div id="admin-sec-recharge" class="admin-tab-section" style="display:block;">
-        <div style="font-size:12px; color:#cbd5e1; margin-bottom:8px; font-weight:600;">
-          Manual Recharge Approvals (Click Approve to credit user balance & 10% referral bonus)
-        </div>
-        <div style="overflow-x:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);">
-          <table style="width:100%; border-collapse:collapse; font-size:12px;">
-            <thead>
-              <tr style="background:#152642; color:#94a3b8; text-align:left;">
-                <th style="padding:10px;">User</th>
-                <th style="padding:10px;">Channel / UTR</th>
-                <th style="padding:10px;">Amount</th>
-                <th style="padding:10px;">Status</th>
-                <th style="padding:10px; text-align:right;">Action</th>
-              </tr>
-            </thead>
-            <tbody id="admin-recharges-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- TAB 2: WITHDRAWALS -->
-      <div id="admin-sec-withdrawal" class="admin-tab-section" style="display:none;">
-        <div style="font-size:12px; color:#cbd5e1; margin-bottom:8px; font-weight:600;">
-          Withdrawal Requests (4 Quick Status Actions)
-        </div>
-        <div id="admin-withdrawals-list"></div>
-      </div>
-
-      <!-- TAB 3: USERS -->
-      <div id="admin-sec-users" class="admin-tab-section" style="display:none;">
-        <div style="margin-bottom:10px;">
-          <input type="text" id="admin-user-search" class="form-control" placeholder="🔍 Search user by phone number..." onkeyup="filterAdminUsers()" style="background:#152642; border:1px solid rgba(255,255,255,0.1); color:#fff; font-size:12px;">
-        </div>
-        <div id="admin-users-list" style="max-height:300px; overflow-y:auto; border-radius:8px; border:1px solid rgba(255,255,255,0.08);"></div>
-      </div>
-
-      <!-- TAB 4: TOOLS -->
-      <div id="admin-sec-tools" class="admin-tab-section" style="display:none;">
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          <button onclick="adminAdjustUserBalance()" style="background:#f5a623; color:#0b1a30; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between;">
-            <span><i class="fa-solid fa-coins"></i> Add / Remove Balance or Bonus</span>
-            <i class="fa-solid fa-chevron-right"></i>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div style="background:#0f223a; border:1px solid #0284c7; padding:6px 14px; border-radius:20px; font-size:11px; font-weight:700; color:#38bdf8; display:flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-wallet"></i> SilkPay Payout Wallet: <span style="color:#10b981;">Active</span>
+          </div>
+          <button onclick="openAdminPanel()" style="background:#0f223a; border:1px solid #334155; color:#f8fafc; padding:8px 14px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-rotate-right"></i> Refresh
           </button>
-          <button onclick="adminRunAutoSalary()" style="background:#10b981; color:#fff; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between;">
-            <span><i class="fa-solid fa-calendar-check"></i> Run Auto Salary (VIP Daily Salary)</span>
-            <i class="fa-solid fa-chevron-right"></i>
+          <button onclick="closeModal('modal-admin')" style="background:#ef4444; border:none; color:#ffffff; padding:8px 16px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-power-off"></i> Exit Sir
           </button>
+        </div>
+      </div>
+
+      <!-- Top Stat Cards (4 Executive Cards) -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:20px;">
+        <!-- Card 1: PENDING PAYOUTS -->
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px; position:relative;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">PENDING PAYOUTS</span>
+            <i class="fa-solid fa-clock-rotate-left" style="color:#f59e0b; font-size:14px;"></i>
+          </div>
+          <div style="display:flex; align-items:baseline; gap:8px;">
+            <span id="admin-card-payouts" style="font-size:26px; font-weight:900; color:#ffffff;">0</span>
+            <span style="background:#ef4444; color:#ffffff; font-size:9px; font-weight:900; padding:2px 8px; border-radius:10px; text-transform:uppercase;">Action Req</span>
+          </div>
+        </div>
+
+        <!-- Card 2: TOTAL USERS -->
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">TOTAL USERS</span>
+            <i class="fa-solid fa-users" style="color:#38bdf8; font-size:14px;"></i>
+          </div>
+          <div id="admin-card-users" style="font-size:26px; font-weight:900; color:#ffffff;">0</div>
+        </div>
+
+        <!-- Card 3: TOTAL USER VAULT -->
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">TOTAL USER VAULT</span>
+            <i class="fa-solid fa-vault" style="color:#10b981; font-size:14px;"></i>
+          </div>
+          <div id="admin-card-vault" style="font-size:26px; font-weight:900; color:#10b981;">₹0.00</div>
+        </div>
+
+        <!-- Card 4: TOTAL RECHARGED -->
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:11px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:0.5px;">TOTAL RECHARGED</span>
+            <i class="fa-solid fa-wallet" style="color:#f5a623; font-size:14px;"></i>
+          </div>
+          <div id="admin-card-recharged" style="font-size:26px; font-weight:900; color:#f5a623;">₹0</div>
+        </div>
+      </div>
+
+      <!-- Main Admin Navigation Bar (6 Pillars) -->
+      <div style="display:flex; gap:8px; border-bottom:1px solid #1e293b; padding-bottom:12px; margin-bottom:18px; overflow-x:auto;">
+        <button type="button" class="sir-tab-btn active" id="admin-tab-withdrawals" onclick="switchAdminTab('withdrawals')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#00f2fe; color:#060d19; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-money-bill-transfer"></i> Withdrawals (<span id="sir-cnt-withdrawals">0</span>)
+        </button>
+        <button type="button" class="sir-tab-btn" id="admin-tab-users" onclick="switchAdminTab('users')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#0d1829; color:#94a3b8; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-users-gear"></i> User Management (<span id="sir-cnt-users">0</span>)
+        </button>
+        <button type="button" class="sir-tab-btn" id="admin-tab-referrals" onclick="switchAdminTab('referrals')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#0d1829; color:#94a3b8; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-share-nodes"></i> Referrals & 10% Bonus (<span id="sir-cnt-referrals">0</span>)
+        </button>
+        <button type="button" class="sir-tab-btn" id="admin-tab-recharges" onclick="switchAdminTab('recharges')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#0d1829; color:#94a3b8; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-bolt"></i> Recharges & UTRs (<span id="sir-cnt-recharges">0</span>)
+        </button>
+        <button type="button" class="sir-tab-btn" id="admin-tab-txs" onclick="switchAdminTab('txs')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#0d1829; color:#94a3b8; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-list-check"></i> Global Transactions
+        </button>
+        <button type="button" class="sir-tab-btn" id="admin-tab-sysconfig" onclick="switchAdminTab('sysconfig')" style="padding:10px 16px; font-size:13px; font-weight:800; border-radius:8px; border:none; background:#0d1829; color:#94a3b8; cursor:pointer; white-space:nowrap; display:flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-sliders"></i> System Config
+        </button>
+      </div>
+
+      <!-- TAB 1: WITHDRAWALS -->
+      <div id="sir-sec-withdrawals" class="sir-tab-sec" style="display:block;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="sub-filter-btn active" id="btn-wsub-pending" onclick="filterAdminWithdrawals('pending')">Pending Approval (<span id="cnt-wsub-pending">0</span>)</button>
+            <button class="sub-filter-btn" id="btn-wsub-completed" onclick="filterAdminWithdrawals('completed')">Completed (<span id="cnt-wsub-completed">0</span>)</button>
+            <button class="sub-filter-btn" id="btn-wsub-rejected" onclick="filterAdminWithdrawals('rejected')">Rejected</button>
+            <button class="sub-filter-btn" id="btn-wsub-all" onclick="filterAdminWithdrawals('all')">All (<span id="cnt-wsub-all">0</span>)</button>
+          </div>
+          <span style="font-size:12px; color:#64748b; font-weight:600;" id="sir-w-showing-text">Showing 0 request(s)</span>
+        </div>
+        <div id="sir-withdrawals-cards-container"></div>
+      </div>
+
+      <!-- TAB 2: USER MANAGEMENT -->
+      <div id="sir-sec-users" class="sir-tab-sec" style="display:none;">
+        <div style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap;">
+          <input type="text" id="sir-user-search-input" class="form-control" placeholder="🔍 Search user by Phone, UID, or Password..." onkeyup="renderAdminUsers()" style="background:#0d1829; border:1px solid #1e293b; color:#ffffff; font-size:13px; padding:10px 14px; border-radius:8px; flex:1; min-width:250px;">
+          <button onclick="adminAdjustUserBalance()" style="background:#f5a623; color:#060d19; border:none; padding:10px 18px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer;">
+            <i class="fa-solid fa-coins"></i> Adjust User Balance
+          </button>
+        </div>
+        <div id="sir-users-cards-container"></div>
+      </div>
+
+      <!-- TAB 3: REFERRALS & 10% BONUS -->
+      <div id="sir-sec-referrals" class="sir-tab-sec" style="display:none;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+            <div style="font-size:11px; color:#94a3b8; font-weight:800; text-transform:uppercase;">TOTAL REFERRED USERS</div>
+            <div id="sir-ref-stat-members" style="font-size:22px; font-weight:900; color:#38bdf8; margin-top:2px;">0 Members</div>
+          </div>
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+            <div style="font-size:11px; color:#94a3b8; font-weight:800; text-transform:uppercase;">TOTAL 10% COMMISSIONS DISTRIBUTED</div>
+            <div id="sir-ref-stat-comm" style="font-size:22px; font-weight:900; color:#10b981; margin-top:2px;">₹0</div>
+          </div>
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:10px; padding:12px;">
+            <div style="font-size:11px; color:#94a3b8; font-weight:800; text-transform:uppercase;">ACTIVE INVITERS / AGENTS</div>
+            <div id="sir-ref-stat-agents" style="font-size:22px; font-weight:900; color:#f5a623; margin-top:2px;">0 Leaders</div>
+          </div>
+        </div>
+        <div id="sir-referrals-cards-container"></div>
+      </div>
+
+      <!-- TAB 4: RECHARGES & UTRs -->
+      <div id="sir-sec-recharges" class="sir-tab-sec" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div style="display:flex; gap:8px;">
+            <button class="sub-filter-btn active" id="btn-rsub-all" onclick="filterAdminRecharges('all')">ALL</button>
+            <button class="sub-filter-btn" id="btn-rsub-pending" onclick="filterAdminRecharges('pending')">PENDING</button>
+            <button class="sub-filter-btn" id="btn-rsub-completed" onclick="filterAdminRecharges('completed')">COMPLETED</button>
+            <button class="sub-filter-btn" id="btn-rsub-rejected" onclick="filterAdminRecharges('rejected')">REJECTED</button>
+          </div>
+        </div>
+        <div id="sir-recharges-cards-container"></div>
+      </div>
+
+      <!-- TAB 5: GLOBAL TRANSACTIONS -->
+      <div id="sir-sec-txs" class="sir-tab-sec" style="display:none;">
+        <div id="sir-txs-cards-container"></div>
+      </div>
+
+      <!-- TAB 6: SYSTEM CONFIG -->
+      <div id="sir-sec-sysconfig" class="sir-tab-sec" style="display:none;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px;">
+          <!-- Card 1: Recharge UPI ID Config -->
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:16px;">
+            <h4 style="font-size:14px; font-weight:800; color:#38bdf8; margin:0 0 12px 0; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-qrcode"></i> Recharge UPI ID & Gateway Config
+            </h4>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">Active Platform UPI ID:</label>
+              <input type="text" id="sys-upi-id-input" class="form-control" value="arvtrade@fam" style="background:#060d19; border:1px solid #1e293b; color:#fff;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">Payee Merchant Name:</label>
+              <input type="text" id="sys-payee-name-input" class="form-control" value="ARV Exchange" style="background:#060d19; border:1px solid #1e293b; color:#fff;">
+            </div>
+            <button onclick="saveAdminUpiConfig()" style="background:#0284c7; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">
+              Save Recharge UPI ID
+            </button>
+          </div>
+
+          <!-- Card 2: USDT Wallet Config (BEP20 & TRC20) -->
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:16px;">
+            <h4 style="font-size:14px; font-weight:800; color:#10b981; margin:0 0 12px 0; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-coins"></i> USDT Deposit Wallet Address Config ($1 = ₹100)
+            </h4>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">BEP20 Wallet Address:</label>
+              <input type="text" id="sys-bep20-addr-input" class="form-control" value="0x1C57D1C1b8e8cAc12E3cD3382339455585b299aB" style="background:#060d19; border:1px solid #1e293b; color:#fff; font-family:monospace; font-size:11px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">TRC20 Wallet Address:</label>
+              <input type="text" id="sys-trc20-addr-input" class="form-control" value="TCnWkW8jHYUUHYLXMyvZoPPefGcRYCD5x7" style="background:#060d19; border:1px solid #1e293b; color:#fff; font-family:monospace; font-size:11px;">
+            </div>
+            <button onclick="saveAdminUsdtConfig()" style="background:#10b981; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">
+              Save USDT Wallet Config
+            </button>
+          </div>
+
+          <!-- Card 3: Change Admin Credentials -->
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:16px;">
+            <h4 style="font-size:14px; font-weight:800; color:#f5a623; margin:0 0 12px 0; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-key"></i> Change Admin Login Credentials
+            </h4>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">Current Username:</label>
+              <input type="text" id="sys-admin-user-input" class="form-control" value="AdminRahul" style="background:#060d19; border:1px solid #1e293b; color:#fff;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:12px; color:#cbd5e1;">New Password:</label>
+              <input type="password" id="sys-admin-pass-input" class="form-control" placeholder="••••••••••••" style="background:#060d19; border:1px solid #1e293b; color:#fff;">
+            </div>
+            <button onclick="saveAdminCredentials()" style="background:#f5a623; color:#060d19; border:none; padding:10px 18px; border-radius:8px; font-weight:800; font-size:12px; cursor:pointer;">
+              Save New Admin Credentials
+            </button>
+          </div>
+
+          <!-- Card 4: Operating Rules -->
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:16px;">
+            <h4 style="font-size:14px; font-weight:800; color:#ef4444; margin:0 0 12px 0; display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-shield-halved"></i> Platform Operating Rules
+            </h4>
+            <ul style="font-size:12px; color:#cbd5e1; line-height:1.8; margin:0; padding-left:18px;">
+              <li><b>Minimum Recharge:</b> UPI ₹700 | USDT $10 ($1 = ₹100)</li>
+              <li><b>Minimum Withdrawal:</b> ₹300 ($3 USDT)</li>
+              <li><b>Withdrawal Tax Rate:</b> 20%</li>
+              <li><b>Daily Yield:</b> 6.00% daily AI Quantify yield</li>
+              <li><b>VIP Salaries:</b> Auto-credited daily</li>
+            </ul>
+          </div>
         </div>
       </div>
 
