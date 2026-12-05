@@ -1002,6 +1002,17 @@
             <div id="sir-ref-stat-agents" style="font-size:22px; font-weight:900; color:#f5a623; margin-top:2px;">0 Leaders</div>
           </div>
         </div>
+        
+        <!-- Check Any User's Team Search Bar -->
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px; margin-bottom:16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-users-viewfinder"></i> Check Any User ID / Phone Team Hierarchy:
+          </span>
+          <input type="text" id="admin-search-team-phone" class="form-control" placeholder="Enter Phone Number, UID, or Invite Code..." style="background:#060d19; border:1px solid #1e293b; color:#ffffff; font-size:12px; padding:8px 12px; border-radius:6px; flex:1; min-width:220px;">
+          <button onclick="openUserTeamModal(document.getElementById('admin-search-team-phone').value)" style="background:#00f2fe; color:#060d19; border:none; padding:8px 16px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">
+            <i class="fa-solid fa-magnifying-glass"></i> Check Team
+          </button>
+        </div>
         <div id="sir-referrals-cards-container"></div>
       </div>
 
@@ -1144,6 +1155,82 @@
       <button class="btn-primary-yellow" style="margin-top:18px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px;" onclick="copyFullInviteMessage()">
         <i class="fa-solid fa-share-nodes"></i> Copy Full Invitation Message
       </button>
+    </div>
+  </div>
+
+  
+  <!-- MODAL 9: CHECK USER TEAM & ID BREAKDOWN (L1 / L2 / L3) -->
+  <div id="modal-check-team" class="modal-overlay">
+    <div class="modal-body" style="width:95%; max-width:850px; background:#060d19; color:#f1f5f9; border:1px solid #1e293b; border-radius:16px; padding:20px; font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">
+      
+      <!-- Top Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:12px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:36px; height:36px; background:#00f2fe; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#060d19; font-size:18px; font-weight:900;">
+            <i class="fa-solid fa-users-viewfinder"></i>
+          </div>
+          <div>
+            <h3 style="margin:0; font-size:16px; font-weight:900; color:#ffffff;">CHECK USER TEAM & ID BREAKDOWN</h3>
+            <div style="font-size:11px; color:#38bdf8;">Inspect Level 1, Level 2, and Level 3 Team Hierarchy</div>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-check-team')" style="background:none; border:none; color:#94a3b8; font-size:20px; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Quick Search Input inside Modal -->
+      <div style="display:flex; gap:10px; margin-bottom:16px;">
+        <input type="text" id="check-team-search-input" class="form-control" placeholder="Enter User Phone Number, UID, or Invite Code..." style="background:#0d1829; border:1px solid #1e293b; color:#fff; font-size:13px; padding:10px 14px; border-radius:8px; flex:1;">
+        <button onclick="adminInspectUserTeamByInput()" style="background:#00f2fe; color:#060d19; border:none; padding:10px 18px; border-radius:8px; font-weight:800; font-size:13px; cursor:pointer;">
+          <i class="fa-solid fa-magnifying-glass"></i> Check Team
+        </button>
+      </div>
+
+      <!-- Target User Header Summary Card -->
+      <div id="check-team-user-card" style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:14px; margin-bottom:16px;">
+        <div style="text-align:center; color:#94a3b8;">Enter a phone number above to inspect team details.</div>
+      </div>
+
+      <!-- 3 Level Summary Cards -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px; text-align:center;">
+          <div style="font-size:11px; font-weight:800; color:#f5a623; text-transform:uppercase;">TEAM A (L1)</div>
+          <div style="font-size:22px; font-weight:900; margin-top:4px;">
+            <span id="chk-l1-recharged" style="color:#38bdf8;">0</span> <span style="color:#64748b;">/</span> <span id="chk-l1-total" style="color:#ef4444;">0</span>
+          </div>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">Recharged / Total</div>
+          <div id="chk-l1-deposit" style="font-size:11px; color:#10b981; font-weight:700; margin-top:4px;">Total Deposit: ₹0</div>
+        </div>
+
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px; text-align:center;">
+          <div style="font-size:11px; font-weight:800; color:#f5a623; text-transform:uppercase;">TEAM B (L2)</div>
+          <div style="font-size:22px; font-weight:900; margin-top:4px;">
+            <span id="chk-l2-recharged" style="color:#38bdf8;">0</span> <span style="color:#64748b;">/</span> <span id="chk-l2-total" style="color:#ef4444;">0</span>
+          </div>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">Recharged / Total</div>
+          <div id="chk-l2-deposit" style="font-size:11px; color:#10b981; font-weight:700; margin-top:4px;">Total Deposit: ₹0</div>
+        </div>
+
+        <div style="background:#0d1829; border:1px solid #1e293b; border-radius:12px; padding:12px; text-align:center;">
+          <div style="font-size:11px; font-weight:800; color:#f5a623; text-transform:uppercase;">TEAM C (L3)</div>
+          <div style="font-size:22px; font-weight:900; margin-top:4px;">
+            <span id="chk-l3-recharged" style="color:#38bdf8;">0</span> <span style="color:#64748b;">/</span> <span id="chk-l3-total" style="color:#ef4444;">0</span>
+          </div>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">Recharged / Total</div>
+          <div id="chk-l3-deposit" style="font-size:11px; color:#10b981; font-weight:700; margin-top:4px;">Total Deposit: ₹0</div>
+        </div>
+      </div>
+
+      <!-- Level Members List Tabs -->
+      <div style="display:flex; gap:8px; margin-bottom:12px; border-bottom:1px solid #1e293b; padding-bottom:8px;">
+        <button id="chk-tab-btn-l1" onclick="switchCheckTeamLevel('L1')" style="background:#00f2fe; color:#060d19; border:none; padding:6px 14px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">Team A (L1)</button>
+        <button id="chk-tab-btn-l2" onclick="switchCheckTeamLevel('L2')" style="background:#0d1829; color:#94a3b8; border:none; padding:6px 14px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">Team B (L2)</button>
+        <button id="chk-tab-btn-l3" onclick="switchCheckTeamLevel('L3')" style="background:#0d1829; color:#94a3b8; border:none; padding:6px 14px; border-radius:6px; font-weight:800; font-size:12px; cursor:pointer;">Team C (L3)</button>
+      </div>
+
+      <div id="chk-team-members-container" style="max-height:300px; overflow-y:auto;">
+        <div style="text-align:center; padding:20px; color:#64748b;">No members loaded.</div>
+      </div>
+
     </div>
   </div>
 

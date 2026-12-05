@@ -364,11 +364,59 @@ function isReferredBy(user, targetUser) {
   const targetInvite = String(targetUser.inviteCode || '').trim().toLowerCase();
   const targetUid = String(targetUser.uid || '').trim().toLowerCase();
 
-  return (
-    (targetPhone && ref === targetPhone) ||
-    (targetInvite && ref === targetInvite) ||
-    (targetUid && ref === targetUid)
-  );
+  if (targetInvite && ref === targetInvite) return true;
+  if (targetUid && ref === targetUid) return true;
+  if (targetPhone && ref === targetPhone) return true;
+
+  // Normalized phone comparison (last 10 digits)
+  const normRef = ref.replace(/\D/g, '').slice(-10);
+  const normPhone = targetPhone.replace(/\D/g, '').slice(-10);
+  if (normRef && normPhone && normRef.length >= 8 && normRef === normPhone) return true;
+
+  return false;
+}
+
+// Helper: Calculate L1, L2, L3 team members for any user
+function getTeamForUser(targetUser, allUsers) {
+  if (!targetUser || !allUsers) return { l1: [], l2: [], l3: [] };
+
+  const teamL1 = [];
+  const teamL2 = [];
+  const teamL3 = [];
+
+  for (let p in allUsers) {
+    const u1 = allUsers[p];
+    if (u1.phone === targetUser.phone) continue;
+    if (isReferredBy(u1, targetUser)) {
+      teamL1.push(u1);
+    }
+  }
+
+  teamL1.forEach(l1User => {
+    for (let p2 in allUsers) {
+      const u2 = allUsers[p2];
+      if (u2.phone === l1User.phone || u2.phone === targetUser.phone) continue;
+      if (isReferredBy(u2, l1User)) {
+        if (!teamL2.some(x => x.phone === u2.phone)) {
+          teamL2.push(u2);
+        }
+      }
+    }
+  });
+
+  teamL2.forEach(l2User => {
+    for (let p3 in allUsers) {
+      const u3 = allUsers[p3];
+      if (u3.phone === l2User.phone || u3.phone === targetUser.phone) continue;
+      if (isReferredBy(u3, l2User)) {
+        if (!teamL3.some(x => x.phone === u3.phone)) {
+          teamL3.push(u3);
+        }
+      }
+    }
+  });
+
+  return { l1: teamL1, l2: teamL2, l3: teamL3 };
 }
 
 // Show/Hide App Containers
@@ -1801,6 +1849,9 @@ function renderAdminUsers() {
               <button onclick="showUserBreakdown('${u.phone}')" style="background:transparent; border:1px solid #10b981; color:#10b981; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                 <i class="fa-solid fa-chart-pie"></i> Breakdown & History
               </button>
+              <button onclick="openUserTeamModal('${u.phone}')" style="background:transparent; border:1px solid #f5a623; color:#f5a623; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                <i class="fa-solid fa-users"></i> Team Info
+              </button>
               <button onclick="quickAdjustBalance('${u.phone}')" style="background:transparent; border:1px solid #00f2fe; color:#00f2fe; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                 <i class="fa-solid fa-pen-to-square"></i> Manage
               </button>
@@ -2244,3 +2295,183 @@ function showProjectionModal(amount) {
 
 // Initialize on DOM Ready
 document.addEventListener('DOMContentLoaded', initApp);
+
+
+/* ================= USER TEAM INSPECTION MODAL FUNCTIONS ================= */
+
+let currentCheckTeamData = { l1: [], l2: [], l3: [] };
+let currentCheckTeamLevel = 'L1';
+let currentCheckTeamTargetUser = null;
+
+function openUserTeamModal(phoneOrQuery) {
+  const users = DB.getUsers();
+  let targetUser = null;
+
+  if (phoneOrQuery) {
+    const q = String(phoneOrQuery).trim().toLowerCase();
+    const qNorm = q.replace(/\D/g, '').slice(-10);
+
+    for (let p in users) {
+      const u = users[p];
+      const pNorm = String(u.phone || '').replace(/\D/g, '').slice(-10);
+      if (
+        p.toLowerCase() === q ||
+        (u.phone && u.phone.toLowerCase() === q) ||
+        (qNorm && pNorm && pNorm === qNorm) ||
+        (u.uid && String(u.uid).toLowerCase() === q) ||
+        (u.inviteCode && String(u.inviteCode).toLowerCase() === q)
+      ) {
+        targetUser = u;
+        break;
+      }
+    }
+  }
+
+  if (!targetUser && phoneOrQuery) {
+    alert(`User "${phoneOrQuery}" not found!`);
+    return;
+  }
+
+  const inputEl = document.getElementById('check-team-search-input');
+  if (inputEl && targetUser) inputEl.value = targetUser.phone;
+
+  renderUserTeamModalData(targetUser);
+  openModal('modal-check-team');
+}
+
+function adminInspectUserTeamByInput() {
+  const query = document.getElementById('check-team-search-input')?.value.trim();
+  if (!query) {
+    alert('Please enter a Phone Number, UID, or Invite Code to search.');
+    return;
+  }
+  openUserTeamModal(query);
+}
+
+function renderUserTeamModalData(targetUser) {
+  currentCheckTeamTargetUser = targetUser;
+  const userCardEl = document.getElementById('check-team-user-card');
+  
+  if (!targetUser) {
+    if (userCardEl) {
+      userCardEl.innerHTML = `<div style="text-align:center; color:#94a3b8;">Enter a phone number above to inspect team details.</div>`;
+    }
+    return;
+  }
+
+  const users = DB.getUsers();
+  currentCheckTeamData = getTeamForUser(targetUser, users);
+
+  const l1 = currentCheckTeamData.l1;
+  const l2 = currentCheckTeamData.l2;
+  const l3 = currentCheckTeamData.l3;
+
+  const l1Recharged = l1.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l2Recharged = l2.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l3Recharged = l3.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+
+  let l1DepositSum = 0; l1.forEach(u => l1DepositSum += (u.totalRecharged || 0));
+  let l2DepositSum = 0; l2.forEach(u => l2DepositSum += (u.totalRecharged || 0));
+  let l3DepositSum = 0; l3.forEach(u => l3DepositSum += (u.totalRecharged || 0));
+
+  if (userCardEl) {
+    userCardEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <b style="font-size:16px; color:#ffffff;">${targetUser.phone}</b>
+          <span style="background:#0284c7; color:#fff; font-size:10px; font-weight:900; padding:2px 6px; border-radius:4px; margin-left:6px;">VIP ${targetUser.vipLevel || 0}</span>
+          <div style="font-size:11px; color:#64748b; margin-top:2px;">
+            UID: <b style="color:#38bdf8;">${targetUser.uid || 'N/A'}</b> &nbsp;•&nbsp; Invite Code: <b style="color:#f5a623;">${targetUser.inviteCode || 'N/A'}</b> &nbsp;•&nbsp; Invited By: <b style="color:#cbd5e1;">${targetUser.referredBy || 'Direct'}</b>
+          </div>
+        </div>
+        <div style="display:flex; gap:16px;">
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Vault Balance</div>
+            <div style="font-size:15px; font-weight:900; color:#10b981;">₹${(targetUser.balance || 0).toFixed(2)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Total Recharged</div>
+            <div style="font-size:15px; font-weight:900; color:#f5a623;">₹${(targetUser.totalRecharged || 0)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const chkL1Recharged = document.getElementById('chk-l1-recharged');
+  const chkL1Total = document.getElementById('chk-l1-total');
+  const chkL1Deposit = document.getElementById('chk-l1-deposit');
+
+  const chkL2Recharged = document.getElementById('chk-l2-recharged');
+  const chkL2Total = document.getElementById('chk-l2-total');
+  const chkL2Deposit = document.getElementById('chk-l2-deposit');
+
+  const chkL3Recharged = document.getElementById('chk-l3-recharged');
+  const chkL3Total = document.getElementById('chk-l3-total');
+  const chkL3Deposit = document.getElementById('chk-l3-deposit');
+
+  if (chkL1Recharged) chkL1Recharged.innerText = l1Recharged;
+  if (chkL1Total) chkL1Total.innerText = l1.length;
+  if (chkL1Deposit) chkL1Deposit.innerText = `Total Deposit: ₹${l1DepositSum.toLocaleString('en-IN')}`;
+
+  if (chkL2Recharged) chkL2Recharged.innerText = l2Recharged;
+  if (chkL2Total) chkL2Total.innerText = l2.length;
+  if (chkL2Deposit) chkL2Deposit.innerText = `Total Deposit: ₹${l2DepositSum.toLocaleString('en-IN')}`;
+
+  if (chkL3Recharged) chkL3Recharged.innerText = l3Recharged;
+  if (chkL3Total) chkL3Total.innerText = l3.length;
+  if (chkL3Deposit) chkL3Deposit.innerText = `Total Deposit: ₹${l3DepositSum.toLocaleString('en-IN')}`;
+
+  switchCheckTeamLevel(currentCheckTeamLevel || 'L1');
+}
+
+function switchCheckTeamLevel(lvl) {
+  currentCheckTeamLevel = lvl;
+
+  ['L1', 'L2', 'L3'].forEach(l => {
+    const btn = document.getElementById(`chk-tab-btn-${l.toLowerCase()}`);
+    if (btn) {
+      if (l === lvl) {
+        btn.style.background = '#00f2fe';
+        btn.style.color = '#060d19';
+      } else {
+        btn.style.background = '#0d1829';
+        btn.style.color = '#94a3b8';
+      }
+    }
+  });
+
+  const container = document.getElementById('chk-team-members-container');
+  if (!container) return;
+  container.innerHTML = '';
+
+  let list = [];
+  let lvlLabel = 'Team A (L1)';
+  if (lvl === 'L1') { list = currentCheckTeamData.l1 || []; lvlLabel = 'Team A (L1)'; }
+  else if (lvl === 'L2') { list = currentCheckTeamData.l2 || []; lvlLabel = 'Team B (L2)'; }
+  else if (lvl === 'L3') { list = currentCheckTeamData.l3 || []; lvlLabel = 'Team C (L3)'; }
+
+  if (list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:30px; color:#64748b; font-weight:700;">No members in ${lvlLabel} yet.</div>`;
+    return;
+  }
+
+  list.forEach(m => {
+    const isRecharged = (m.totalRecharged || 0) > 0 || (m.balance || 0) > 0;
+    container.innerHTML += `
+      <div style="background:#0d1829; border:1px solid #1e293b; border-radius:8px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+        <div>
+          <b style="color:#ffffff;">${m.phone}</b>
+          <span style="background:#0284c7; color:#fff; font-size:9px; padding:1px 5px; border-radius:3px; margin-left:4px;">VIP ${m.vipLevel || 0}</span>
+          <span style="background:${isRecharged ? '#10b981' : '#f59e0b'}; color:#060d19; font-weight:800; font-size:9px; padding:1px 5px; border-radius:3px; margin-left:4px;">${isRecharged ? 'Recharged' : 'Registered'}</span>
+          <div style="font-size:10px; color:#64748b; margin-top:2px;">Reg Date: ${m.regDate || '11/8/2026'} &nbsp;•&nbsp; Pass: ${m.password || '******'}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px; font-weight:800; color:#10b981;">₹${(m.balance || 0).toFixed(2)}</div>
+          <div style="font-size:10px; color:#f5a623;">Recharged: ₹${m.totalRecharged || 0}</div>
+        </div>
+      </div>
+    `;
+  });
+}
+
