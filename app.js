@@ -101,7 +101,7 @@ function updateWithdrawUsdtCalc() {
 
   if (currentWithdrawChannel === 'USDT') {
     calcEl.style.display = 'block';
-    calcEl.innerText = `💵 Conversion: ₹${val.toFixed(0)} = ${grossUsdt} USDT | Net Receive (after 20% tax): ₹${netInr.toFixed(2)} = ${netUsdt} USDT (1 USDT = 100)`;
+    calcEl.innerText = `💵 Conversion: ₹${val.toFixed(0)} = ${grossUsdt} USDT | Net Receive (after 20% tax): ₹${netInr.toFixed(2)} = ${netUsdt} USDT (1 USDT = ₹100)`;
   } else {
     calcEl.style.display = 'block';
     calcEl.innerText = `💵 Conversion: Gross ₹${val.toFixed(0)} | Net Receive (after 20% tax): ₹${netInr.toFixed(2)}`;
@@ -979,7 +979,7 @@ function switchWithdrawChannel(channel) {
     if (labelEl) labelEl.innerText = 'Withdrawal Amount (Rs / USDT)';
     if (badgeEl) {
       badgeEl.style.display = 'inline-block';
-      badgeEl.innerText = '1 USDT = 100';
+      badgeEl.innerText = '1 USDT = ₹100';
     }
     if (inputEl) {
       inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
