@@ -601,7 +601,7 @@
             <label class="form-label" id="withdraw-amount-label" style="margin-bottom:0;">Withdrawal Amount (Rs)</label>
             <span id="withdraw-rate-badge" style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; border:1px solid #38bdf8; padding:2px 8px; border-radius:12px; display:none;">1 USDT = 100</span>
           </div>
-          <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Minimum ₹300" min="300" required oninput="updateWithdrawUsdtCalc()">
+          <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Minimum ₹1,000" min="1000" required oninput="updateWithdrawUsdtCalc()">
           <div id="withdraw-usdt-calc" style="font-size:11px; font-weight:800; color:#0284c7; margin-top:4px; display:block;">💵 Conversion: Gross ₹0 | Net Receive (after 20% tax): ₹0</div>
         </div>
 
@@ -614,11 +614,11 @@
 
         <div class="guidelines-box" style="margin-top: 16px; margin-bottom: 20px;">
           <div class="guidelines-title"><i class="fa-solid fa-circle-info"></i> Withdrawal Guidelines:</div>
-          1. Minimum withdrawal amount is <b>Rs 1,000</b> ($10.00 USDT at $1 = ₹100 exchange rate).<br>
-          2. Platform withdrawal processing tax fee is <b>20%</b>.<br>
-          3. For USDT (BEP20), ensure your wallet address (0x...) is correct.<br>
-          4. For Bank Withdrawal, ensure your Bank Card details are bound.<br>
-          5. All withdrawals require manual verification and approval by <b>Admin</b>.
+          <div id="withdraw-guideline-rule-1" style="margin-bottom:2px;">1. Minimum withdrawal amount is <b>Rs 1,000</b>.</div>
+          <div style="margin-bottom:2px;">2. Platform withdrawal processing tax fee is <b>20%</b>.</div>
+          <div style="margin-bottom:2px;">3. For USDT (BEP20), ensure your wallet address (0x...) is correct.</div>
+          <div style="margin-bottom:2px;">4. For Bank Withdrawal, ensure your Bank Card details are bound.</div>
+          <div style="margin-bottom:2px;">5. All withdrawals require manual verification and approval by <b>Admin</b>.</div>
         </div>
       </form>
     </div>

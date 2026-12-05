@@ -967,6 +967,7 @@ function switchWithdrawChannel(channel) {
   const inputEl = document.getElementById('withdraw-amount-input');
   const labelEl = document.getElementById('withdraw-amount-label');
   const badgeEl = document.getElementById('withdraw-rate-badge');
+  const rule1El = document.getElementById('withdraw-guideline-rule-1');
 
   if (btnUsdt) btnUsdt.classList.toggle('active', channel === 'USDT');
   if (btnBank) btnBank.classList.toggle('active', channel === 'BANK');
@@ -980,11 +981,19 @@ function switchWithdrawChannel(channel) {
       badgeEl.style.display = 'inline-block';
       badgeEl.innerText = '1 USDT = 100';
     }
-    if (inputEl) inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
+    if (inputEl) {
+      inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
+      inputEl.min = '1000';
+    }
+    if (rule1El) rule1El.innerHTML = '1. Minimum withdrawal amount is <b>Rs 1,000</b> ($10.00 USDT at $1 = ₹100 exchange rate).';
   } else {
     if (labelEl) labelEl.innerText = 'Withdrawal Amount (Rs)';
     if (badgeEl) badgeEl.style.display = 'none';
-    if (inputEl) inputEl.placeholder = 'Minimum ₹300';
+    if (inputEl) {
+      inputEl.placeholder = 'Minimum ₹1,000';
+      inputEl.min = '1000';
+    }
+    if (rule1El) rule1El.innerHTML = '1. Minimum withdrawal amount is <b>Rs 1,000</b>.';
     updateBankWithdrawalView();
   }
 
@@ -1343,8 +1352,8 @@ function handleWithdrawalSubmit(e) {
       return;
     }
   } else {
-    if (!amount || amount < 300) {
-      alert('Minimum bank withdrawal amount is ₹300!');
+    if (!amount || amount < 1000) {
+      alert('Minimum bank withdrawal amount is ₹1,000!');
       return;
     }
   }
