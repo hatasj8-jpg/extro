@@ -531,6 +531,18 @@ function handleRegister(e) {
         break;
       }
     }
+    // Try normalized phone comparison (last 10 digits) if cleanCode looks like a phone number
+    if (!referrerPhone && cleanCode.replace(/\D/g, '').length >= 8) {
+      const normClean = cleanCode.replace(/\D/g, '').slice(-10);
+      for (let p in users) {
+        const u = users[p];
+        const uPhoneNorm = String(u.phone || p).replace(/\D/g, '').slice(-10);
+        if (uPhoneNorm && uPhoneNorm.length >= 8 && uPhoneNorm === normClean) {
+          referrerPhone = u.phone || p;
+          break;
+        }
+      }
+    }
     if (!referrerPhone) {
       referrerPhone = cleanCode;
     }
@@ -619,6 +631,9 @@ function switchTeamLevel(level, btnEl) {
 function renderTeamTab() {
   if (!currentUser) return;
   const users = DB.getUsers();
+  if (users[currentUser.phone]) {
+    currentUser = users[currentUser.phone];
+  }
   const teamL1 = [];
   const teamL2 = [];
   const teamL3 = [];
@@ -626,7 +641,11 @@ function renderTeamTab() {
   // L1: users directly referred by currentUser (by phone, inviteCode, or uid)
   for (let p in users) {
     const u1 = users[p];
-    if (u1.phone === currentUser.phone) continue;
+    if (!u1 || !u1.phone) continue;
+    const u1Norm = String(u1.phone).replace(/\D/g, '').slice(-10);
+    const currNorm = String(currentUser.phone).replace(/\D/g, '').slice(-10);
+    if (u1Norm && currNorm && u1Norm === currNorm) continue;
+
     if (isReferredBy(u1, currentUser)) {
       teamL1.push(u1);
     }
