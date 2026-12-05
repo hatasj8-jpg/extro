@@ -759,6 +759,45 @@ function renderMineTab() {
 
 /* ================= MODALS & ACTIONS ================= */
 
+let currentWithdrawChannel = 'USDT';
+
+function switchWithdrawChannel(channel) {
+  currentWithdrawChannel = channel;
+  const btnUsdt = document.getElementById('btn-withdraw-chan-usdt');
+  const btnBank = document.getElementById('btn-withdraw-chan-bank');
+  const boxUsdt = document.getElementById('withdraw-usdt-box');
+  const boxBank = document.getElementById('withdraw-bank-box');
+
+  if (btnUsdt) btnUsdt.classList.toggle('active', channel === 'USDT');
+  if (btnBank) btnBank.classList.toggle('active', channel === 'BANK');
+
+  if (boxUsdt) boxUsdt.style.display = (channel === 'USDT') ? 'block' : 'none';
+  if (boxBank) boxBank.style.display = (channel === 'BANK') ? 'block' : 'none';
+
+  if (channel === 'BANK') {
+    updateBankWithdrawalView();
+  }
+}
+
+function updateBankWithdrawalView() {
+  const boundBox = document.getElementById('withdraw-bank-details-bound');
+  const unboundBox = document.getElementById('withdraw-bank-details-unbound');
+  
+  if (currentUser && currentUser.bankCard && currentUser.bankCard.bankAcc) {
+    if (boundBox) boundBox.style.display = 'block';
+    if (unboundBox) unboundBox.style.display = 'none';
+    const holderEl = document.getElementById('withdraw-bank-holder');
+    const accEl = document.getElementById('withdraw-bank-acc');
+    const ifscEl = document.getElementById('withdraw-bank-ifsc');
+    if (holderEl) holderEl.innerText = currentUser.bankCard.name || '-';
+    if (accEl) accEl.innerText = currentUser.bankCard.bankAcc || '-';
+    if (ifscEl) ifscEl.innerText = currentUser.bankCard.ifsc || '-';
+  } else {
+    if (boundBox) boundBox.style.display = 'none';
+    if (unboundBox) unboundBox.style.display = 'block';
+  }
+}
+
 function openModal(modalId) {
   const modal = document.getElementById(modalId);
   if (!modal) {
@@ -774,6 +813,7 @@ function openModal(modalId) {
     if (addrEl && currentUser.bep20Address) {
       addrEl.value = currentUser.bep20Address;
     }
+    switchWithdrawChannel(currentWithdrawChannel || 'USDT');
   }
   modal.classList.add('active');
 }
@@ -1065,15 +1105,8 @@ async function handleRechargeSubmit(e) {
 function handleWithdrawalSubmit(e) {
   e.preventDefault();
 
-  const bep20AddressInput = document.getElementById('withdraw-address-input');
-  const bep20Address = bep20AddressInput ? bep20AddressInput.value.trim() : '';
   const amount = parseFloat(document.getElementById('withdraw-amount-input').value);
   const confirmPassword = document.getElementById('withdraw-password-input').value;
-
-  if (!bep20Address) {
-    alert('Please enter a valid BEP20 wallet address!');
-    return;
-  }
 
   if (confirmPassword !== currentUser.password) {
     alert('Incorrect login password!');
@@ -1093,15 +1126,27 @@ function handleWithdrawalSubmit(e) {
   const tax = amount * 0.20;
   const netAmount = amount - tax;
 
-  if (confirm(`Withdrawal Details:\nNetwork: USDT (BEP20)\nAddress: ${bep20Address}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`)) {
-    currentUser.balance -= amount;
-    currentUser.bep20Address = bep20Address;
-    saveUser(currentUser);
+  let channelName = '';
+  let destinationInfo = '';
+  let wReq = {};
 
-    const withdrawals = DB.getWithdrawals();
-    const wReq = {
+  if (currentWithdrawChannel === 'USDT') {
+    const bep20AddressInput = document.getElementById('withdraw-address-input');
+    const bep20Address = bep20AddressInput ? bep20AddressInput.value.trim() : '';
+
+    if (!bep20Address) {
+      alert('Please enter a valid BEP20 wallet address!');
+      return;
+    }
+
+    channelName = 'USDT (BEP20)';
+    destinationInfo = `Network: USDT (BEP20)\nAddress: ${bep20Address}`;
+    currentUser.bep20Address = bep20Address;
+
+    wReq = {
       id: 'W' + Date.now(),
       phone: currentUser.phone,
+      channel: 'USDT (BEP20)',
       network: 'BEP20 (USDT)',
       address: bep20Address,
       amount: amount,
@@ -1110,13 +1155,41 @@ function handleWithdrawalSubmit(e) {
       status: 'Pending',
       date: new Date().toLocaleString()
     };
+  } else { // BANK Channel
+    if (!currentUser.bankCard || !currentUser.bankCard.bankAcc) {
+      alert('Please bind your Bank Card before requesting a bank withdrawal!');
+      closeModal('modal-withdrawal');
+      openModal('modal-bank');
+      return;
+    }
 
+    channelName = 'Bank Transfer';
+    destinationInfo = `Channel: Bank Card\nAccount Holder: ${currentUser.bankCard.name}\nBank Acc: ${currentUser.bankCard.bankAcc}\nIFSC: ${currentUser.bankCard.ifsc}`;
+
+    wReq = {
+      id: 'W' + Date.now(),
+      phone: currentUser.phone,
+      channel: 'Bank Transfer',
+      bank: currentUser.bankCard,
+      amount: amount,
+      tax: tax,
+      netAmount: netAmount,
+      status: 'Pending',
+      date: new Date().toLocaleString()
+    };
+  }
+
+  if (confirm(`Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`)) {
+    currentUser.balance -= amount;
+    saveUser(currentUser);
+
+    const withdrawals = DB.getWithdrawals();
     withdrawals.unshift(wReq);
     DB.setWithdrawals(withdrawals);
 
-    addTransaction(currentUser.phone, 'Withdrawal Request (BEP20)', -amount, 'DEBIT');
+    addTransaction(currentUser.phone, `Withdrawal Request (${channelName})`, -amount, 'DEBIT');
 
-    alert(`Withdrawal request submitted successfully!\n\nNetwork: BEP20\nAddress: ${bep20Address}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`);
+    alert(`Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`);
     closeModal('modal-withdrawal');
     renderWalletTab();
   }
@@ -1459,7 +1532,11 @@ function renderAdminWithdrawals(withdrawals) {
     const isProcessing = w.status === 'Bank processing' || w.status === 'Processing';
     const isDone = w.status === 'Complete' || w.status === 'Approved';
 
-    const walletAddr = w.address || (w.bank ? `${w.bank.name} | Acc: ${w.bank.bankAcc}` : 'Not Bound');
+    const isBank = w.channel === 'Bank Transfer' || w.bank || !w.address;
+    const channelLabel = isBank ? 'Bank Card' : 'USDT (BEP20)';
+    const destinationDetail = isBank
+      ? (w.bank ? `Name: ${w.bank.name} | Acc: ${w.bank.bankAcc} | IFSC: ${w.bank.ifsc}` : 'Bank Card Not Bound')
+      : `BEP20 Address: ${w.address || 'N/A'}`;
 
     container.innerHTML += `
       <div style="background:#152642; border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px; margin-bottom:10px; font-size:12px;">
@@ -1467,9 +1544,9 @@ function renderAdminWithdrawals(withdrawals) {
           <span style="font-weight:800; color:#38bdf8;">User: ${w.phone}</span>
           <span style="background:${isDone ? '#10b981' : (isProcessing ? '#3b82f6' : '#f5a623')}; color:#0b1a30; font-weight:800; padding:2px 8px; border-radius:4px; font-size:10px;">${w.status}</span>
         </div>
-        <div style="color:#e2e8f0; margin-bottom:4px;">Network: <b style="color:#f5a623;">${w.network || 'BEP20 (USDT)'}</b></div>
+        <div style="color:#e2e8f0; margin-bottom:4px;">Withdrawal Channel: <b style="color:#f5a623;">${channelLabel}</b></div>
         <div style="color:#e2e8f0; margin-bottom:4px; background:#0b1a30; padding:6px 8px; border-radius:6px; font-family:monospace; word-break:break-all;">
-          Address: <span style="color:#38bdf8; font-weight:bold;">${walletAddr}</span>
+          Details: <span style="color:#38bdf8; font-weight:bold;">${destinationDetail}</span>
         </div>
         <div style="color:#e2e8f0; margin-bottom:4px; margin-top:6px;">Gross: <b>₹${w.amount}</b> | Tax 20%: <b>₹${w.tax}</b> | Net Payable: <b style="color:#10b981;">₹${(w.netAmount || (w.amount * 0.8)).toFixed(2)}</b></div>
         <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
