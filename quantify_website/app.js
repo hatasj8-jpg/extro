@@ -121,24 +121,39 @@ let currentUser = null;
 let currentBannerIdx = 0;
 const bannerImages = ['banner1.jpg', 'banner2.jpg'];
 
+// Helper: Clean referral code string (extracts invite parameter if full URL passed)
+function cleanReferralCode(input) {
+  if (!input) return '';
+  let str = String(input).trim();
+  try {
+    if (str.includes('http://') || str.includes('https://') || str.includes('?')) {
+      const match = str.match(/[?&](invite|ref|code|r)=([^&#]+)/i);
+      if (match && match[2]) {
+        return decodeURIComponent(match[2]).trim();
+      }
+    }
+  } catch(e) {}
+  return str;
+}
+
 // Helper: Extract referral code from URL (handles ?invite=, ?ref=, ?code=, ?r= in query or hash or full href)
 function getInviteFromUrl() {
   try {
     const searchParams = new URLSearchParams(window.location.search);
     let invite = searchParams.get('invite') || searchParams.get('ref') || searchParams.get('code') || searchParams.get('r');
-    if (invite) return invite.trim();
+    if (invite) return cleanReferralCode(invite);
 
     if (window.location.hash && window.location.hash.includes('?')) {
       const hashSearch = window.location.hash.split('?')[1];
       const hashParams = new URLSearchParams(hashSearch);
       invite = hashParams.get('invite') || hashParams.get('ref') || hashParams.get('code') || hashParams.get('r');
-      if (invite) return invite.trim();
+      if (invite) return cleanReferralCode(invite);
     }
 
     const fullUrl = window.location.href;
     const match = fullUrl.match(/[?&](invite|ref|code|r)=([^&#]+)/i);
     if (match && match[2]) {
-      return decodeURIComponent(match[2]).trim();
+      return cleanReferralCode(decodeURIComponent(match[2]));
     }
   } catch(e) {}
   return '';
@@ -384,7 +399,8 @@ function switchTab(tabName) {
 // Helper: Check if a user was referred by targetUser (by phone, inviteCode, or uid)
 function isReferredBy(user, targetUser) {
   if (!user || !user.referredBy || !targetUser) return false;
-  const ref = String(user.referredBy).trim().toLowerCase();
+  const rawRef = String(user.referredBy).trim();
+  const ref = cleanReferralCode(rawRef).toLowerCase();
   if (!ref) return false;
 
   const targetPhone = String(targetUser.phone || '').trim().toLowerCase();
@@ -394,6 +410,7 @@ function isReferredBy(user, targetUser) {
   if (targetInvite && ref === targetInvite) return true;
   if (targetUid && ref === targetUid) return true;
   if (targetPhone && ref === targetPhone) return true;
+  if (rawRef.toLowerCase() === targetPhone) return true;
 
   // Normalized phone comparison (last 10 digits)
   const normRef = ref.replace(/\D/g, '').slice(-10);
@@ -522,6 +539,7 @@ function handleRegister(e) {
   if (!inviteCode) {
     try { inviteCode = (sessionStorage.getItem('extro_invite') || '').trim(); } catch(e) {}
   }
+  inviteCode = cleanReferralCode(inviteCode);
 
   if (!phone || phone.length < 10) {
     alert('Please enter a valid phone number');
@@ -601,7 +619,8 @@ function handleRegister(e) {
   DB.setActivePhone(phone);
   currentUser = newUser;
 
-  alert('Registration successful! Welcome to Extro Exchange.');
+  const inviterInfo = referrerPhone ? ` (Linked to Inviter: ${referrerPhone})` : '';
+  alert(`Registration successful! Welcome to Extro Exchange.${inviterInfo}`);
   showMainApp();
 }
 
