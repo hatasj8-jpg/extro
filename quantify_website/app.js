@@ -83,23 +83,66 @@ let currentUser = null;
 let currentBannerIdx = 0;
 const bannerImages = ['banner1.jpg', 'banner2.jpg'];
 
+// Helper: Extract referral code from URL (handles ?invite=, ?ref=, ?code=, ?r= in query or hash or full href)
+function getInviteFromUrl() {
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    let invite = searchParams.get('invite') || searchParams.get('ref') || searchParams.get('code') || searchParams.get('r');
+    if (invite) return invite.trim();
+
+    if (window.location.hash && window.location.hash.includes('?')) {
+      const hashSearch = window.location.hash.split('?')[1];
+      const hashParams = new URLSearchParams(hashSearch);
+      invite = hashParams.get('invite') || hashParams.get('ref') || hashParams.get('code') || hashParams.get('r');
+      if (invite) return invite.trim();
+    }
+
+    const fullUrl = window.location.href;
+    const match = fullUrl.match(/[?&](invite|ref|code|r)=([^&#]+)/i);
+    if (match && match[2]) {
+      return decodeURIComponent(match[2]).trim();
+    }
+  } catch(e) {}
+  return '';
+}
+
+// Helper: Get or generate unique invitation code for a user
+function getUserInviteCode(user) {
+  if (!user) return '568052';
+  if (!user.inviteCode) {
+    user.inviteCode = String(Math.floor(100000 + Math.random() * 900000));
+    try {
+      const users = DB.getUsers();
+      if (users[user.phone]) {
+        users[user.phone].inviteCode = user.inviteCode;
+        DB.setUsers(users);
+      }
+    } catch(e) {}
+  }
+  return user.inviteCode;
+}
+
 // Initialize Application
 function initApp() {
   try {
     seedDefaultData();
 
     // Auto-fill invite code from URL parameter or sessionStorage if available
-    const urlParams = new URLSearchParams(window.location.search);
-    let inviteParam = urlParams.get('invite') || urlParams.get('ref') || urlParams.get('code');
+    let inviteParam = getInviteFromUrl();
     if (inviteParam) {
-      inviteParam = inviteParam.trim();
       try { sessionStorage.setItem('extro_invite', inviteParam); } catch(e) {}
     } else {
-      try { inviteParam = sessionStorage.getItem('extro_invite') || ''; } catch(e) {}
+      try { inviteParam = (sessionStorage.getItem('extro_invite') || '').trim(); } catch(e) {}
     }
+
     if (inviteParam) {
       const regInviteEl = document.getElementById('reg-invite');
+      const regHintEl = document.getElementById('reg-invite-hint');
       if (regInviteEl) regInviteEl.value = inviteParam;
+      if (regHintEl) {
+        regHintEl.style.display = 'block';
+        regHintEl.innerText = `✓ Inviter Code Linked: ${inviteParam}`;
+      }
     }
 
     const phone = DB.getActivePhone();
@@ -107,6 +150,7 @@ function initApp() {
 
     if (phone && users[phone]) {
       currentUser = users[phone];
+      getUserInviteCode(currentUser);
       showMainApp();
     } else {
       showAuthPage();
@@ -275,11 +319,17 @@ function switchTab(tabName) {
 // Helper: Check if a user was referred by targetUser (by phone, inviteCode, or uid)
 function isReferredBy(user, targetUser) {
   if (!user || !user.referredBy || !targetUser) return false;
-  const ref = String(user.referredBy).trim();
+  const ref = String(user.referredBy).trim().toLowerCase();
+  if (!ref) return false;
+
+  const targetPhone = String(targetUser.phone || '').trim().toLowerCase();
+  const targetInvite = String(targetUser.inviteCode || '').trim().toLowerCase();
+  const targetUid = String(targetUser.uid || '').trim().toLowerCase();
+
   return (
-    ref === String(targetUser.phone).trim() ||
-    (targetUser.inviteCode && ref === String(targetUser.inviteCode).trim()) ||
-    (targetUser.uid && ref === String(targetUser.uid).trim())
+    (targetPhone && ref === targetPhone) ||
+    (targetInvite && ref === targetInvite) ||
+    (targetUid && ref === targetUid)
   );
 }
 
@@ -288,21 +338,21 @@ function showAuthPage() {
   document.getElementById('auth-container').style.display = 'block';
   document.getElementById('main-app-container').style.display = 'none';
 
-  let savedInvite = '';
-  try {
-    const urlParams = new URLSearchParams(window.location.search);
-    savedInvite = urlParams.get('invite') || urlParams.get('ref') || urlParams.get('code') || '';
-    if (savedInvite) {
-      savedInvite = savedInvite.trim();
-      sessionStorage.setItem('extro_invite', savedInvite);
-    } else {
-      savedInvite = (sessionStorage.getItem('extro_invite') || '').trim();
-    }
-  } catch(e) {}
+  let savedInvite = getInviteFromUrl();
+  if (savedInvite) {
+    try { sessionStorage.setItem('extro_invite', savedInvite); } catch(e) {}
+  } else {
+    try { savedInvite = (sessionStorage.getItem('extro_invite') || '').trim(); } catch(e) {}
+  }
 
   const regInviteEl = document.getElementById('reg-invite');
+  const regHintEl = document.getElementById('reg-invite-hint');
   if (regInviteEl && savedInvite) {
     regInviteEl.value = savedInvite;
+    if (regHintEl) {
+      regHintEl.style.display = 'block';
+      regHintEl.innerText = `✓ Inviter Code Linked: ${savedInvite}`;
+    }
   }
 
   // If user came via an invitation link/code, open Register form directly!
@@ -320,10 +370,17 @@ function showRegisterBox() {
   if (regBox) regBox.style.display = 'block';
 
   try {
-    const savedInvite = sessionStorage.getItem('extro_invite');
+    let savedInvite = getInviteFromUrl();
+    if (!savedInvite) savedInvite = (sessionStorage.getItem('extro_invite') || '').trim();
+
     if (savedInvite) {
       const regInviteEl = document.getElementById('reg-invite');
-      if (regInviteEl && !regInviteEl.value) regInviteEl.value = savedInvite.trim();
+      const regHintEl = document.getElementById('reg-invite-hint');
+      if (regInviteEl && !regInviteEl.value) regInviteEl.value = savedInvite;
+      if (regHintEl) {
+        regHintEl.style.display = 'block';
+        regHintEl.innerText = `✓ Inviter Code Linked: ${savedInvite}`;
+      }
     }
   } catch(e) {}
 }
@@ -350,7 +407,7 @@ function handleRegister(e) {
   let inviteCode = document.getElementById('reg-invite').value.trim();
 
   if (!inviteCode) {
-    try { inviteCode = sessionStorage.getItem('extro_invite') || ''; } catch(e) {}
+    try { inviteCode = (sessionStorage.getItem('extro_invite') || '').trim(); } catch(e) {}
   }
 
   if (!phone || phone.length < 10) {
@@ -379,10 +436,10 @@ function handleRegister(e) {
     for (let p in users) {
       const u = users[p];
       if (
-        (u.inviteCode && String(u.inviteCode).trim() === cleanCode) ||
-        (u.phone && String(u.phone).trim() === cleanCode) ||
-        (u.uid && String(u.uid).trim() === cleanCode) ||
-        (p && String(p).trim() === cleanCode)
+        (u.inviteCode && String(u.inviteCode).trim().toLowerCase() === cleanCode.toLowerCase()) ||
+        (u.phone && String(u.phone).trim().toLowerCase() === cleanCode.toLowerCase()) ||
+        (u.uid && String(u.uid).trim().toLowerCase() === cleanCode.toLowerCase()) ||
+        (p && String(p).trim().toLowerCase() === cleanCode.toLowerCase())
       ) {
         referrerPhone = u.phone || p;
         break;
@@ -1306,11 +1363,13 @@ function showToast(msg) {
 // Open Professional Share & Referral Modal
 function openShareModal() {
   if (!currentUser) return;
-  const inviteCode = currentUser.inviteCode || '568052';
+  const inviteCode = getUserInviteCode(currentUser);
   const inviteLink = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}`;
 
-  document.getElementById('share-modal-code').value = inviteCode;
-  document.getElementById('share-modal-link').value = inviteLink;
+  const codeEl = document.getElementById('share-modal-code');
+  const linkEl = document.getElementById('share-modal-link');
+  if (codeEl) codeEl.value = inviteCode;
+  if (linkEl) linkEl.value = inviteLink;
 
   openModal('modal-share');
 }
@@ -1339,7 +1398,7 @@ function copyTextFromInput(inputId, labelName) {
 // Copy Full Invitation Message
 function copyFullInviteMessage() {
   if (!currentUser) return;
-  const inviteCode = currentUser.inviteCode || '568052';
+  const inviteCode = getUserInviteCode(currentUser);
   const inviteLink = `${window.location.origin}${window.location.pathname}?invite=${inviteCode}`;
   const fullMsg = `🌟 Join Extro Exchange - AI Quantitative Platform! 🌟\n\n📈 Earn 6% Daily Compounding Profits!\n💰 Instant 10% Referral Bonus on Deposits!\n\n👇 Register now using my link:\n${inviteLink}\n\nInvitation Code: ${inviteCode}`;
 
