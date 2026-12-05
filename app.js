@@ -101,7 +101,7 @@ function updateWithdrawUsdtCalc() {
 
   if (currentWithdrawChannel === 'USDT') {
     calcEl.style.display = 'block';
-    calcEl.innerText = `💵 Conversion: ₹${val.toFixed(0)} = $${grossUsdt} USDT | Net Receive (after 20% tax): ₹${netInr.toFixed(2)} = $${netUsdt} USDT ($1 = ₹100)`;
+    calcEl.innerText = `💵 Conversion: ₹${val.toFixed(0)} = ${grossUsdt} USDT | Net Receive (after 20% tax): ₹${netInr.toFixed(2)} = ${netUsdt} USDT (1 USDT = 100)`;
   } else {
     calcEl.style.display = 'block';
     calcEl.innerText = `💵 Conversion: Gross ₹${val.toFixed(0)} | Net Receive (after 20% tax): ₹${netInr.toFixed(2)}`;
@@ -902,7 +902,7 @@ function renderMineTab() {
 
 /* ================= MODALS & ACTIONS ================= */
 
-let currentWithdrawChannel = 'USDT';
+let currentWithdrawChannel = 'BANK';
 
 function switchWithdrawChannel(channel) {
   currentWithdrawChannel = channel;
@@ -911,6 +911,8 @@ function switchWithdrawChannel(channel) {
   const boxUsdt = document.getElementById('withdraw-usdt-box');
   const boxBank = document.getElementById('withdraw-bank-box');
   const inputEl = document.getElementById('withdraw-amount-input');
+  const labelEl = document.getElementById('withdraw-amount-label');
+  const badgeEl = document.getElementById('withdraw-rate-badge');
 
   if (btnUsdt) btnUsdt.classList.toggle('active', channel === 'USDT');
   if (btnBank) btnBank.classList.toggle('active', channel === 'BANK');
@@ -918,17 +920,20 @@ function switchWithdrawChannel(channel) {
   if (boxUsdt) boxUsdt.style.display = (channel === 'USDT') ? 'block' : 'none';
   if (boxBank) boxBank.style.display = (channel === 'BANK') ? 'block' : 'none';
 
-  if (inputEl) {
-    if (channel === 'USDT') {
-      inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
-    } else {
-      inputEl.placeholder = 'Minimum ₹300';
+  if (channel === 'USDT') {
+    if (labelEl) labelEl.innerText = 'Withdrawal Amount (Rs / USDT)';
+    if (badgeEl) {
+      badgeEl.style.display = 'inline-block';
+      badgeEl.innerText = '1 USDT = 100';
     }
-  }
-
-  if (channel === 'BANK') {
+    if (inputEl) inputEl.placeholder = 'Minimum $10 USDT (₹1,000)';
+  } else {
+    if (labelEl) labelEl.innerText = 'Withdrawal Amount (Rs)';
+    if (badgeEl) badgeEl.style.display = 'none';
+    if (inputEl) inputEl.placeholder = 'Minimum ₹300';
     updateBankWithdrawalView();
   }
+
   updateWithdrawUsdtCalc();
 }
 
