@@ -1041,21 +1041,25 @@ function switchRechargeChannel(channel) {
     if (upiBox) upiBox.style.display = 'none';
     if (usdtBox) usdtBox.style.display = 'block';
     if (amountLabel) amountLabel.innerText = 'Payment Amount (₹ / USDT Equivalent)';
-    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 ($7 USDT BEP20 - Rate: $1 = ₹100)';
+    if (amountHint) amountHint.innerText = 'Min deposit: $10 USDT (₹1,000) [Rate: $1 = ₹100]';
     if (submitBtn) submitBtn.innerText = 'Submit BEP20 Deposit Request';
     if (usdtTitle) usdtTitle.innerText = 'USDT (BEP20 / Binance Smart Chain) [$1 = ₹100]';
     if (usdtQrImg) usdtQrImg.src = 'usdt_bep20_qr.jpg';
     if (usdtAddrEl) usdtAddrEl.innerText = '0x1C57D1C1b8e8cAc12E3cD3382339455585b299aB';
+    const amountInput = document.getElementById('recharge-amount-input');
+    if (amountInput && parseFloat(amountInput.value) < 1000) amountInput.value = 1000;
   } else if (channel === 'TRC20') {
     if (presetsBox) presetsBox.style.display = 'none';
     if (upiBox) upiBox.style.display = 'none';
     if (usdtBox) usdtBox.style.display = 'block';
     if (amountLabel) amountLabel.innerText = 'Payment Amount (₹ / USDT Equivalent)';
-    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 ($7 USDT TRC20 - Rate: $1 = ₹100)';
+    if (amountHint) amountHint.innerText = 'Min deposit: $10 USDT (₹1,000) [Rate: $1 = ₹100]';
     if (submitBtn) submitBtn.innerText = 'Submit TRC20 Deposit Request';
     if (usdtTitle) usdtTitle.innerText = 'USDT (TRC20 / TRON Network) [$1 = ₹100]';
     if (usdtQrImg) usdtQrImg.src = 'usdt_trc20_qr.jpg';
     if (usdtAddrEl) usdtAddrEl.innerText = 'TCnWkW8jHYUUHYLXMyvZoPPefGcRYCD5x7';
+    const amountInput = document.getElementById('recharge-amount-input');
+    if (amountInput && parseFloat(amountInput.value) < 1000) amountInput.value = 1000;
   }
   updateRechargeUsdtCalc();
 }
@@ -1086,13 +1090,13 @@ async function handleRechargeSubmit(e) {
   e.preventDefault();
   const amount = parseFloat(document.getElementById('recharge-amount-input').value);
 
-  if (!amount || amount < 700) {
-    showToast('Minimum recharge amount is ₹700 / equivalent USDT!');
-    return;
-  }
-
   // Handle USDT BEP20 / TRC20 manual submission
   if (currentRechargeChannel === 'BEP20' || currentRechargeChannel === 'TRC20') {
+    if (!amount || amount < 1000) {
+      showToast('Minimum USDT deposit limit is $10 USDT (₹1,000)!');
+      return;
+    }
+
     const txInput = document.getElementById('recharge-txhash-input');
     const txHash = txInput ? txInput.value.trim() : '';
 
@@ -1130,6 +1134,10 @@ async function handleRechargeSubmit(e) {
   }
 
   // Handle UPI Channel
+  if (!amount || amount < 700) {
+    showToast('Minimum UPI recharge amount is ₹700!');
+    return;
+  }
   const upiUtrInput = document.getElementById('recharge-upi-utr-input');
   const upiUtr = upiUtrInput ? upiUtrInput.value.trim() : '';
 
