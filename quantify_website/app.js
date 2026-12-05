@@ -229,10 +229,12 @@ function setBannerSlide(idx) {
 // Seed Demo Users & Admin if empty
 function seedDefaultData() {
   const users = DB.getUsers();
-  if (!users['admin']) {
-    users['admin'] = {
-      phone: 'admin',
-      password: 'admin',
+  
+  // Primary Admin Account (Username: Rahul, Password: Rahul@2026)
+  if (!users['Rahul']) {
+    users['Rahul'] = {
+      phone: 'Rahul',
+      password: 'Rahul@2026',
       balance: 100000,
       totalIncome: 12500,
       todayIncome: 0,
@@ -246,6 +248,31 @@ function seedDefaultData() {
       bankCard: null,
       isAdmin: true
     };
+  } else {
+    users['Rahul'].password = 'Rahul@2026';
+    users['Rahul'].isAdmin = true;
+  }
+
+  if (!users['admin']) {
+    users['admin'] = {
+      phone: 'admin',
+      password: 'Rahul@2026',
+      balance: 100000,
+      totalIncome: 12500,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 50000,
+      vipLevel: 5,
+      uid: '800001',
+      inviteCode: '888888',
+      referredBy: null,
+      bankCard: null,
+      isAdmin: true
+    };
+  } else {
+    users['admin'].password = 'Rahul@2026';
+    users['admin'].isAdmin = true;
   }
   if (!users['9876543210']) {
     users['9876543210'] = {
@@ -581,17 +608,25 @@ function handleRegister(e) {
 // Auth Logic: Login
 function handleLogin(e) {
   e.preventDefault();
-  const phone = document.getElementById('login-phone').value.trim();
+  const phoneInput = document.getElementById('login-phone').value.trim();
   const password = document.getElementById('login-password').value;
 
   const users = DB.getUsers();
-  if (!users[phone] || users[phone].password !== password) {
+  let userKey = phoneInput;
+
+  // Case-insensitive user lookup
+  if (!users[userKey]) {
+    const foundKey = Object.keys(users).find(k => k.toLowerCase() === phoneInput.toLowerCase());
+    if (foundKey) userKey = foundKey;
+  }
+
+  if (!users[userKey] || users[userKey].password !== password) {
     alert('Invalid phone number or password!');
     return;
   }
 
-  DB.setActivePhone(phone);
-  currentUser = users[phone];
+  DB.setActivePhone(userKey);
+  currentUser = users[userKey];
   alert('Login successful!');
   showMainApp();
 }
@@ -915,7 +950,7 @@ function renderMineTab() {
 
   const adminItem = document.getElementById('mine-admin-item');
   if (adminItem) {
-    adminItem.style.display = (currentUser.isAdmin || currentUser.phone === 'admin') ? 'flex' : 'none';
+    adminItem.style.display = (currentUser.isAdmin || currentUser.phone === 'admin' || currentUser.phone === 'Rahul' || currentUser.phone.toLowerCase() === 'rahul') ? 'flex' : 'none';
   }
 }
 
