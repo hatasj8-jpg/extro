@@ -70,6 +70,44 @@ const VIP_CONFIG = [
   { level: 7, teamL1: 200, teamUser: 1000, salary: 11000, reward: 30000 }
 ];
 
+// Global USDT Exchange Rate Configuration ($1 USDT = ₹100 INR)
+const USDT_RATE = 100;
+
+function updateRechargeUsdtCalc() {
+  const inputEl = document.getElementById('recharge-amount-input');
+  const calcEl = document.getElementById('recharge-usdt-calc');
+  if (!inputEl || !calcEl) return;
+
+  const val = parseFloat(inputEl.value) || 0;
+  const usdtVal = (val / USDT_RATE).toFixed(2);
+
+  if (currentRechargeChannel === 'BEP20' || currentRechargeChannel === 'TRC20') {
+    calcEl.style.display = 'block';
+    calcEl.innerText = `💵 Live Conversion: ₹${val.toFixed(0)} = $${usdtVal} USDT (Rate: $1 = ₹100)`;
+  } else {
+    calcEl.style.display = 'none';
+  }
+}
+
+function updateWithdrawUsdtCalc() {
+  const inputEl = document.getElementById('withdraw-amount-input');
+  const calcEl = document.getElementById('withdraw-usdt-calc');
+  if (!inputEl || !calcEl) return;
+
+  const val = parseFloat(inputEl.value) || 0;
+  const grossUsdt = (val / USDT_RATE).toFixed(2);
+  const netInr = val * 0.80;
+  const netUsdt = (netInr / USDT_RATE).toFixed(2);
+
+  if (currentWithdrawChannel === 'USDT') {
+    calcEl.style.display = 'block';
+    calcEl.innerText = `💵 Conversion: ₹${val.toFixed(0)} = $${grossUsdt} USDT | Net Receive (after 20% tax): ₹${netInr.toFixed(2)} = $${netUsdt} USDT ($1 = ₹100)`;
+  } else {
+    calcEl.style.display = 'block';
+    calcEl.innerText = `💵 Conversion: Gross ₹${val.toFixed(0)} | Net Receive (after 20% tax): ₹${netInr.toFixed(2)}`;
+  }
+}
+
 // Helper: Get Today Date String (YYYY-MM-DD)
 function getTodayDateStr() {
   const d = new Date();
@@ -834,6 +872,7 @@ function switchWithdrawChannel(channel) {
   if (channel === 'BANK') {
     updateBankWithdrawalView();
   }
+  updateWithdrawUsdtCalc();
 }
 
 function updateBankWithdrawalView() {
@@ -860,6 +899,9 @@ function openModal(modalId) {
   if (!modal) {
     console.warn(`Modal element '${modalId}' not found.`);
     return;
+  }
+  if (modalId === 'modal-recharge') {
+    updateRechargeUsdtCalc();
   }
   if (modalId === 'modal-withdrawal' && currentUser) {
     const totEl = document.getElementById('withdraw-modal-tot-bal');
@@ -999,9 +1041,9 @@ function switchRechargeChannel(channel) {
     if (upiBox) upiBox.style.display = 'none';
     if (usdtBox) usdtBox.style.display = 'block';
     if (amountLabel) amountLabel.innerText = 'Payment Amount (₹ / USDT Equivalent)';
-    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 (~$8 USDT BEP20)';
+    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 ($7 USDT BEP20 - Rate: $1 = ₹100)';
     if (submitBtn) submitBtn.innerText = 'Submit BEP20 Deposit Request';
-    if (usdtTitle) usdtTitle.innerText = 'USDT (BEP20 / Binance Smart Chain)';
+    if (usdtTitle) usdtTitle.innerText = 'USDT (BEP20 / Binance Smart Chain) [$1 = ₹100]';
     if (usdtQrImg) usdtQrImg.src = 'usdt_bep20_qr.jpg';
     if (usdtAddrEl) usdtAddrEl.innerText = '0x1C57D1C1b8e8cAc12E3cD3382339455585b299aB';
   } else if (channel === 'TRC20') {
@@ -1009,12 +1051,13 @@ function switchRechargeChannel(channel) {
     if (upiBox) upiBox.style.display = 'none';
     if (usdtBox) usdtBox.style.display = 'block';
     if (amountLabel) amountLabel.innerText = 'Payment Amount (₹ / USDT Equivalent)';
-    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 (~$8 USDT TRC20)';
+    if (amountHint) amountHint.innerText = 'Min recharge: ₹700 ($7 USDT TRC20 - Rate: $1 = ₹100)';
     if (submitBtn) submitBtn.innerText = 'Submit TRC20 Deposit Request';
-    if (usdtTitle) usdtTitle.innerText = 'USDT (TRC20 / TRON Network)';
+    if (usdtTitle) usdtTitle.innerText = 'USDT (TRC20 / TRON Network) [$1 = ₹100]';
     if (usdtQrImg) usdtQrImg.src = 'usdt_trc20_qr.jpg';
     if (usdtAddrEl) usdtAddrEl.innerText = 'TCnWkW8jHYUUHYLXMyvZoPPefGcRYCD5x7';
   }
+  updateRechargeUsdtCalc();
 }
 
 function copyUSDTAddress() {
@@ -1236,7 +1279,15 @@ function handleWithdrawalSubmit(e) {
     };
   }
 
-  if (confirm(`Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`)) {
+  const grossUsdt = (amount / USDT_RATE).toFixed(2);
+  const taxUsdt = (tax / USDT_RATE).toFixed(2);
+  const netUsdt = (netAmount / USDT_RATE).toFixed(2);
+
+  const confirmMsg = currentWithdrawChannel === 'USDT'
+    ? `Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount} ($${grossUsdt} USDT)\n20% Tax Fee: ₹${tax} ($${taxUsdt} USDT)\nNet Receive: ₹${netAmount.toFixed(2)} ($${netUsdt} USDT)\nExchange Rate: $1 = ₹100\n\nSubmit withdrawal request for Admin approval?`
+    : `Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`;
+
+  if (confirm(confirmMsg)) {
     currentUser.balance -= amount;
     saveUser(currentUser);
 
@@ -1246,7 +1297,11 @@ function handleWithdrawalSubmit(e) {
 
     addTransaction(currentUser.phone, `Withdrawal Request (${channelName})`, -amount, 'DEBIT');
 
-    alert(`Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`);
+    const successMsg = currentWithdrawChannel === 'USDT'
+      ? `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)} ($${netUsdt} USDT at $1 = ₹100)\nStatus: Pending Admin Approval`
+      : `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`;
+
+    alert(successMsg);
     closeModal('modal-withdrawal');
     renderWalletTab();
   }

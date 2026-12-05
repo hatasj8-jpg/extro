@@ -455,8 +455,12 @@
       <form onsubmit="handleRechargeSubmit(event)">
         <!-- Amount Input Field -->
         <div class="form-group">
-          <label class="form-label" id="recharge-amount-label">Payment Amount (₹ / USDT)</label>
-          <input type="number" id="recharge-amount-input" class="form-control" placeholder="Minimum 700" value="700" min="700" required>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="form-label" id="recharge-amount-label" style="margin-bottom:0;">Payment Amount (₹ / USDT)</label>
+            <span style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; border:1px solid #38bdf8; padding:2px 8px; border-radius:12px;">$1 = ₹100 USDT</span>
+          </div>
+          <input type="number" id="recharge-amount-input" class="form-control" placeholder="Minimum 700" value="700" min="700" required oninput="updateRechargeUsdtCalc()">
+          <div id="recharge-usdt-calc" style="font-size:12px; font-weight:800; color:#0284c7; margin-top:4px; display:none;">💵 Equivalent USDT: $7.00 USDT ($1 = ₹100)</div>
         </div>
 
         <div style="font-size:12px; color:#ef4444; margin-bottom:10px; font-weight:600;" id="recharge-amount-hint">
@@ -519,7 +523,7 @@
 
         <div class="guidelines-box" style="margin-top:14px;">
           <div class="guidelines-title">How to quickly complete the recharge:</div>
-          1. Minimum recharge amount is Rs 700 / equivalent USDT.<br>
+          1. Minimum recharge amount is Rs 700 ($7 USDT at $1 = ₹100 exchange rate).<br>
           2. After transferring payment on QR or Address, enter the UTR/TxHash above.<br>
           3. Recharges are manually reviewed & approved by Admin in 1-5 minutes.<br>
           4. Instant 10% referral commission credited to inviter on deposit approval!
@@ -593,8 +597,12 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Withdrawal Amount (Rs / USDT)</label>
-          <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Please enter withdrawal amount" min="300" required>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label class="form-label" style="margin-bottom:0;">Withdrawal Amount (Rs / USDT)</label>
+            <span style="font-size:11px; font-weight:800; color:#0284c7; background:#e0f2fe; border:1px solid #38bdf8; padding:2px 8px; border-radius:12px;">$1 = ₹100 USDT</span>
+          </div>
+          <input type="number" id="withdraw-amount-input" class="form-control" placeholder="Please enter withdrawal amount" min="300" required oninput="updateWithdrawUsdtCalc()">
+          <div id="withdraw-usdt-calc" style="font-size:11px; font-weight:800; color:#0284c7; margin-top:4px; display:block;">💵 Conversion: ₹0 = $0.00 USDT | Net Receive (after 20% tax): ₹0 = $0.00 USDT ($1 = ₹100)</div>
         </div>
 
         <div class="form-group">
@@ -606,7 +614,7 @@
 
         <div class="guidelines-box" style="margin-top: 16px; margin-bottom: 20px;">
           <div class="guidelines-title"><i class="fa-solid fa-circle-info"></i> Withdrawal Guidelines:</div>
-          1. Minimum withdrawal amount is <b>Rs 300</b> (~3.3 USDT).<br>
+          1. Minimum withdrawal amount is <b>Rs 300</b> ($3.00 USDT at $1 = ₹100 exchange rate).<br>
           2. Platform withdrawal processing tax fee is <b>20%</b>.<br>
           3. For USDT (BEP20), ensure your wallet address (0x...) is correct.<br>
           4. For Bank Withdrawal, ensure your Bank Card details are bound.<br>
