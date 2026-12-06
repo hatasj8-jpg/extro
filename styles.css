@@ -548,7 +548,26 @@ body {
   padding: 10px 12px;
   font-size: 12px;
   border-bottom: 1px solid #f0f0f0;
-  color: #0b1a30;
+  color: #0b1a30 !important;
+}
+
+.team-table-phone {
+  font-weight: 900 !important;
+  font-size: 14px !important;
+  color: #0b1a30 !important;
+  letter-spacing: 0.5px !important;
+}
+
+.team-table-uid {
+  font-size: 11px !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
+}
+
+.team-table-date {
+  font-size: 12px !important;
+  color: #64748b !important;
+  font-weight: 600 !important;
 }
 
 /* Mine Screen Styles */

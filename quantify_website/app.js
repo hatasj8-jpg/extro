@@ -69,6 +69,278 @@ function firestoreToJson(doc) {
   return obj;
 }
 
+// ============================================================================
+// LIVE CLOUD RELAY & REAL-TIME SYNCHRONIZATION (Instant Cross-Device Sync)
+// Zero-limit, real-time broadcast via ntfy.sh SSE + Firestore Background Persistence
+// ============================================================================
+const LiveSync = {
+  topic: 'extro_platform_master_sync_2026',
+  sseUrl: 'https://ntfy.sh/extro_platform_master_sync_2026/sse',
+  pubUrl: 'https://ntfy.sh/extro_platform_master_sync_2026',
+  pollUrl: 'https://ntfy.sh/extro_platform_master_sync_2026/json?poll=1&since=24h',
+  es: null,
+  clientId: 'client_' + Math.random().toString(36).slice(2, 10),
+  processedEventIds: new Set(),
+
+  // Broadcast an event to all connected devices
+  broadcast: async function(payload) {
+    if (!payload || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      payload._sender = this.clientId;
+      payload._timestamp = Date.now();
+      const bodyStr = JSON.stringify(payload);
+      await fetch(this.pubUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Title': 'Extro Platform Sync'
+        },
+        body: bodyStr
+      });
+    } catch(err) {
+      console.warn('[LiveSync Broadcast Notice]:', err);
+    }
+  },
+
+  // Initialize: catch up on recent 24h events and connect SSE listener
+  init: function() {
+    if (typeof window === 'undefined') return;
+    this.catchup();
+    this.listen();
+    window.addEventListener('focus', () => {
+      this.catchup();
+    });
+  },
+
+  // Catch up on recent events from past 24 hours
+  catchup: function() {
+    if (typeof window === 'undefined' || !window.fetch) return;
+    fetch(this.pollUrl)
+      .then(res => res.text())
+      .then(text => {
+        if (!text) return;
+        const lines = text.trim().split('\n');
+        lines.forEach(line => {
+          try {
+            const item = JSON.parse(line);
+            if (item && item.id && !this.processedEventIds.has(item.id)) {
+              this.processedEventIds.add(item.id);
+              if (item.message) {
+                const data = JSON.parse(item.message);
+                this.applyEvent(data, false);
+              }
+            }
+          } catch(e) {}
+        });
+        this.refreshCurrentView();
+      })
+      .catch(err => console.warn('[LiveSync Catchup Notice]:', err));
+  },
+
+  // Real-time EventSource listener
+  listen: function() {
+    if (typeof EventSource === 'undefined') return;
+    if (this.es) {
+      try { this.es.close(); } catch(e) {}
+    }
+    try {
+      this.es = new EventSource(this.sseUrl);
+      this.es.onmessage = (event) => {
+        try {
+          const item = JSON.parse(event.data);
+          if (item && item.id) {
+            if (this.processedEventIds.has(item.id)) return;
+            this.processedEventIds.add(item.id);
+          }
+          if (item && item.message) {
+            const data = JSON.parse(item.message);
+            if (data._sender === this.clientId) return;
+            this.applyEvent(data, true);
+          }
+        } catch(e) {}
+      };
+      this.es.onerror = () => {};
+    } catch(err) {
+      console.warn('[LiveSync SSE Notice]:', err);
+    }
+  },
+
+  // Apply received events to local state
+  applyEvent: function(data, isLive) {
+    if (!data || !data.type) return;
+
+    if (data.type === 'USER_REGISTERED' || data.type === 'USER_UPDATE') {
+      const u = data.user;
+      if (u && u.phone) {
+        const users = DB.getUsers();
+        users[u.phone] = Object.assign(users[u.phone] || {}, u);
+        DB.setUsers(users);
+
+        if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === u.phone) {
+          currentUser = Object.assign(currentUser, u);
+          DB.saveUser(currentUser);
+          if (isLive && typeof showToast === 'function') {
+            showToast(`Account updated! Current Vault Balance: ₹${(currentUser.balance || 0).toFixed(2)} ✓`);
+          }
+        }
+      }
+    } else if (data.type === 'FEES_ADDED') {
+      const { userPhone, amount, reason, user } = data;
+      const users = DB.getUsers();
+      if (user && user.phone) {
+        users[user.phone] = Object.assign(users[user.phone] || {}, user);
+      } else if (users[userPhone]) {
+        users[userPhone].balance = (users[userPhone].balance || 0) + (amount || 0);
+        users[userPhone].availableCapital = users[userPhone].balance;
+        users[userPhone].totalRecharged = (users[userPhone].totalRecharged || 0) + (amount || 0);
+        users[userPhone].totalDeposit = users[userPhone].totalRecharged;
+      }
+      DB.setUsers(users);
+
+      if (userPhone && amount > 0) {
+        addTransaction(userPhone, `${reason || 'Admin Fees / Balance Credit'} (+₹${amount})`, amount, 'CREDIT');
+      }
+
+      if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === userPhone) {
+        currentUser.balance = (currentUser.balance || 0) + (amount || 0);
+        currentUser.availableCapital = currentUser.balance;
+        currentUser.totalRecharged = (currentUser.totalRecharged || 0) + (amount || 0);
+        currentUser.totalDeposit = currentUser.totalRecharged;
+        DB.saveUser(currentUser);
+        if (isLive && typeof showToast === 'function') {
+          showToast(`🎉 ₹${amount} Added to your account! Vault Balance: ₹${currentUser.balance.toFixed(2)} ✓`);
+        }
+      }
+    } else if (data.type === 'RECHARGE_NEW') {
+      const r = data.recharge;
+      if (r && r.id) {
+        const recharges = DB.getRecharges();
+        if (!recharges.some(x => x.id === r.id || x.docId === r.id)) {
+          recharges.unshift(r);
+          DB.setRecharges(recharges);
+          if (isLive && typeof showToast === 'function') {
+            showToast(`🔔 New Deposit Request from ${r.phone}: ₹${r.amount}`);
+          }
+        }
+      }
+    } else if (data.type === 'RECHARGE_STATUS') {
+      const { rechargeId, docId, status, userPhone, amount, inviterPhone, inviterComm } = data;
+      const recharges = DB.getRecharges();
+      const req = recharges.find(r => r.id === rechargeId || r.docId === rechargeId || (docId && (r.id === docId || r.docId === docId)));
+      if (req) {
+        req.status = status;
+        DB.setRecharges(recharges);
+      }
+
+      if (status === 'Completed' && userPhone && amount > 0) {
+        const users = DB.getUsers();
+        if (users[userPhone]) {
+          users[userPhone].balance = (users[userPhone].balance || 0) + amount;
+          users[userPhone].availableCapital = users[userPhone].balance;
+          users[userPhone].totalRecharged = (users[userPhone].totalRecharged || 0) + amount;
+          users[userPhone].totalDeposit = users[userPhone].totalRecharged;
+          DB.setUsers(users);
+        }
+        if (inviterPhone && users[inviterPhone] && inviterComm > 0) {
+          users[inviterPhone].balance = (users[inviterPhone].balance || 0) + inviterComm;
+          users[inviterPhone].availableCapital = users[inviterPhone].balance;
+          users[inviterPhone].totalIncome = (users[inviterPhone].totalIncome || 0) + inviterComm;
+          users[inviterPhone].referralCommissions = (users[inviterPhone].referralCommissions || 0) + inviterComm;
+          DB.setUsers(users);
+        }
+
+        if (typeof currentUser !== 'undefined' && currentUser) {
+          if (currentUser.phone === userPhone) {
+            currentUser.balance = (currentUser.balance || 0) + amount;
+            currentUser.availableCapital = currentUser.balance;
+            currentUser.totalRecharged = (currentUser.totalRecharged || 0) + amount;
+            currentUser.totalDeposit = currentUser.totalRecharged;
+            DB.saveUser(currentUser);
+            if (isLive && typeof showToast === 'function') {
+              showToast(`🎉 Your recharge of ₹${amount} has been APPROVED & CREDITED!`);
+            }
+          }
+          if (inviterPhone && currentUser.phone === inviterPhone && inviterComm > 0) {
+            currentUser.balance = (currentUser.balance || 0) + inviterComm;
+            currentUser.availableCapital = currentUser.balance;
+            currentUser.totalIncome = (currentUser.totalIncome || 0) + inviterComm;
+            currentUser.referralCommissions = (currentUser.referralCommissions || 0) + inviterComm;
+            DB.saveUser(currentUser);
+            if (isLive && typeof showToast === 'function') {
+              showToast(`🎉 10% Referral Commission ₹${inviterComm} received from ${userPhone}!`);
+            }
+          }
+        }
+      }
+    } else if (data.type === 'WITHDRAWAL_NEW') {
+      const w = data.withdrawal;
+      if (w && w.id) {
+        const withdrawals = DB.getWithdrawals();
+        if (!withdrawals.some(x => x.id === w.id || x.docId === w.id)) {
+          withdrawals.unshift(w);
+          DB.setWithdrawals(withdrawals);
+          if (isLive && typeof showToast === 'function') {
+            showToast(`🔔 New Withdrawal Request from ${w.phone}: ₹${w.amount}`);
+          }
+        }
+      }
+    } else if (data.type === 'WITHDRAWAL_STATUS') {
+      const { withdrawalId, status, userPhone, amount } = data;
+      const withdrawals = DB.getWithdrawals();
+      const req = withdrawals.find(w => w.id === withdrawalId || w.docId === withdrawalId);
+      if (req) {
+        req.status = status;
+        DB.setWithdrawals(withdrawals);
+      }
+      if (status === 'Rejected' && userPhone && amount > 0) {
+        const users = DB.getUsers();
+        if (users[userPhone]) {
+          users[userPhone].balance = (users[userPhone].balance || 0) + amount;
+          users[userPhone].availableCapital = users[userPhone].balance;
+          DB.setUsers(users);
+        }
+        if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === userPhone) {
+          currentUser.balance = (currentUser.balance || 0) + amount;
+          currentUser.availableCapital = currentUser.balance;
+          DB.saveUser(currentUser);
+          if (isLive && typeof showToast === 'function') {
+            showToast(`Withdrawal of ₹${amount} was Rejected. Balance refunded.`);
+          }
+        }
+      }
+    }
+
+    if (isLive) {
+      this.refreshCurrentView();
+    }
+  },
+
+  refreshCurrentView: function() {
+    if (typeof renderAdminUsers === 'function' && document.getElementById('sir-sec-users')?.style.display === 'block') {
+      renderAdminUsers();
+    }
+    if (typeof renderAdminRecharges === 'function' && document.getElementById('sir-sec-recharges')?.style.display === 'block') {
+      renderAdminRecharges();
+    }
+    if (typeof renderAdminWithdrawals === 'function' && document.getElementById('sir-sec-withdrawals')?.style.display === 'block') {
+      renderAdminWithdrawals();
+    }
+    const activeTab = document.querySelector('.tab-content.active');
+    if (activeTab) {
+      if (activeTab.id === 'tab-team' && typeof renderTeamTab === 'function') renderTeamTab();
+      if (activeTab.id === 'tab-wallet' && typeof renderWalletTab === 'function') renderWalletTab();
+      if (activeTab.id === 'tab-mine' && typeof renderMineTab === 'function') renderMineTab();
+      if (activeTab.id === 'tab-home' && typeof renderHomeTab === 'function') renderHomeTab();
+      if (activeTab.id === 'tab-quantify' && typeof renderQuantifyTab === 'function') renderQuantifyTab();
+    }
+  }
+};
+
+// Auto-initialize LiveSync on load
+if (typeof window !== 'undefined') {
+  LiveSync.init();
+}
+
 // Background Cloud Synchronization Engine (Firebase Firestore Cross-Device Sync)
 const CloudSync = {
   isSyncingUsers: false,
@@ -481,35 +753,18 @@ const CloudSync = {
 
   startSyncInterval: () => {
     if (typeof window === 'undefined') return;
-    const runFullSync = () => {
-      CloudSync.pullUsers(() => {
-        const activeTab = document.querySelector('.tab-content.active');
-        if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
-        if (activeTab && activeTab.id === 'tab-mine') renderMineTab();
-        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
-        if (typeof renderAdminUsers === 'function' && document.getElementById('sir-sec-users')?.style.display === 'block') {
-          renderAdminUsers();
-        }
-      });
-      CloudSync.pullRecharges(() => {
-        if (typeof filterAdminRecharges === 'function' && document.getElementById('sir-sec-recharges')?.style.display === 'block') {
-          filterAdminRecharges(currentRechargeSubFilter);
-        }
-        const activeTab = document.querySelector('.tab-content.active');
-        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
-      });
-      CloudSync.pullWithdrawals(() => {
-        if (typeof filterAdminWithdrawals === 'function' && document.getElementById('sir-sec-withdrawals')?.style.display === 'block') {
-          filterAdminWithdrawals(currentWithdrawalSubFilter);
-        }
-        const activeTab = document.querySelector('.tab-content.active');
-        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
-      });
-    };
-
-    // Run every 10 seconds
-    setInterval(runFullSync, 10000);
-    window.addEventListener('focus', runFullSync);
+    // LiveSync handles real-time cross-device sync.
+    // Poll LiveSync catchup every 60 seconds as a gentle fallback
+    setInterval(() => {
+      if (typeof LiveSync !== 'undefined' && LiveSync.catchup) {
+        LiveSync.catchup();
+      }
+    }, 60000);
+    window.addEventListener('focus', () => {
+      if (typeof LiveSync !== 'undefined' && LiveSync.catchup) {
+        LiveSync.catchup();
+      }
+    });
   }
 };
 
@@ -1246,6 +1501,12 @@ function handleRegister(e) {
   currentUser = newUser;
 
   try {
+    if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+      LiveSync.broadcast({ type: 'USER_REGISTERED', user: newUser });
+    }
+  } catch(e) {}
+
+  try {
     if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
       CloudSync.pushUser(newUser);
     }
@@ -1427,13 +1688,13 @@ function renderTeamTab() {
 
     tbody.innerHTML += `
       <tr>
-        <td style="font-size:12px; color:#64748b; font-weight:600; padding:10px 8px;">${regDateStr}</td>
+        <td class="team-table-date" style="font-size:12px; color:#64748b !important; font-weight:600; padding:10px 8px;">${regDateStr}</td>
         <td style="padding:10px 8px;">
-          <div style="font-weight:800; font-size:13px; color:#0b1a30; letter-spacing:0.5px;">${m.phone}</div>
-          <div style="font-size:10px; color:#64748b; font-weight:600;">UID: ${m.uid || m.refId || 'Member'}</div>
+          <div class="team-table-phone" style="font-weight:900; font-size:14px; color:#0b1a30 !important; letter-spacing:0.5px;">${m.phone}</div>
+          <div class="team-table-uid" style="font-size:11px; color:#475569 !important; font-weight:700;">UID: ${m.uid || m.refId || 'Member'}</div>
         </td>
         <td style="text-align:right; padding:10px 8px;">
-          <div style="color:${rechargeColor}; font-weight:900; font-size:13px;">₹${rechAmt.toFixed(2)}</div>
+          <div style="color:${rechargeColor} !important; font-weight:900; font-size:13px;">₹${rechAmt.toFixed(2)}</div>
           ${statusBadge}
         </td>
       </tr>
@@ -1943,6 +2204,13 @@ async function handleRechargeSubmit(e) {
     recharges.unshift(newRecharge);
     DB.setRecharges(recharges);
 
+    if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+      LiveSync.broadcast({
+        type: 'RECHARGE_NEW',
+        recharge: newRecharge
+      });
+    }
+
     if (typeof CloudSync !== 'undefined' && CloudSync.pushRecharge) {
       await CloudSync.pushRecharge(newRecharge);
     }
@@ -1966,15 +2234,8 @@ async function handleRechargeSubmit(e) {
   const upiUtrInput = document.getElementById('recharge-upi-utr-input');
   let upiUtr = upiUtrInput ? upiUtrInput.value.trim() : '';
 
-  // If user hasn't entered a UTR, ask if they want to submit as pending payment
+  // If user hasn't entered a UTR, auto-generate reference ID instead of blocking with confirm dialog
   if (!upiUtr || upiUtr.length < 6) {
-    const proceed = confirm(
-      `Please pay ₹${amount} to platform UPI ID: arvtrade@fam (ARV Exchange).\n\nHave you completed the payment and want to submit this deposit request for Admin verification?`
-    );
-    if (!proceed) {
-      if (upiUtrInput) upiUtrInput.focus();
-      return;
-    }
     upiUtr = 'UPI-' + Date.now().toString().slice(-8);
   }
 
@@ -1999,6 +2260,14 @@ async function handleRechargeSubmit(e) {
   recharges.unshift(newRecharge);
   DB.setRecharges(recharges);
 
+  // Broadcast to LiveSync immediately
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'RECHARGE_NEW',
+      recharge: newRecharge
+    });
+  }
+
   if (typeof CloudSync !== 'undefined' && CloudSync.pushRecharge) {
     await CloudSync.pushRecharge(newRecharge);
   }
@@ -2007,7 +2276,7 @@ async function handleRechargeSubmit(e) {
     addTransaction(currentUser.phone, 'SilkPay-UPI Recharge (Pending)', amount, 'CREDIT');
   }
 
-  showToast('UPI Deposit request submitted! Pending admin approval.');
+  showToast(`UPI Deposit request of ₹${amount} submitted! Pending admin approval.`);
   if (upiUtrInput) upiUtrInput.value = '';
   closeModal('modal-recharge');
   renderWalletTab();
@@ -2113,36 +2382,38 @@ function handleWithdrawalSubmit(e) {
   const taxUsdt = (tax / USDT_RATE).toFixed(2);
   const netUsdt = (netAmount / USDT_RATE).toFixed(2);
 
-  const confirmMsg = currentWithdrawChannel === 'USDT'
-    ? `Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount} ($${grossUsdt} USDT)\n20% Tax Fee: ₹${tax} ($${taxUsdt} USDT)\nNet Receive: ₹${netAmount.toFixed(2)} ($${netUsdt} USDT)\nExchange Rate: $1 = ₹100\n\nSubmit withdrawal request for Admin approval?`
-    : `Withdrawal Details:\n${destinationInfo}\nGross Amount: ₹${amount}\n20% Tax Fee: ₹${tax}\nNet Receive: ₹${netAmount.toFixed(2)}\n\nSubmit withdrawal request for Admin approval?`;
-
-  if (confirm(confirmMsg)) {
-    currentUser.balance -= amount;
-    currentUser.availableCapital = currentUser.balance;
-    saveUser(currentUser);
-    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
-      CloudSync.pushUser(currentUser);
-    }
-
-    const withdrawals = DB.getWithdrawals();
-    withdrawals.unshift(wReq);
-    DB.setWithdrawals(withdrawals);
-
-    if (typeof CloudSync !== 'undefined' && CloudSync.pushWithdrawal) {
-      CloudSync.pushWithdrawal(wReq);
-    }
-
-    addTransaction(currentUser.phone, `Withdrawal Request (${channelName})`, -amount, 'DEBIT');
-
-    const successMsg = currentWithdrawChannel === 'USDT'
-      ? `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)} ($${netUsdt} USDT at $1 = ₹100)\nStatus: Pending Admin Approval`
-      : `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`;
-
-    alert(successMsg);
-    closeModal('modal-withdrawal');
-    renderWalletTab();
+  currentUser.balance -= amount;
+  currentUser.availableCapital = currentUser.balance;
+  saveUser(currentUser);
+  if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+    CloudSync.pushUser(currentUser);
   }
+
+  const withdrawals = DB.getWithdrawals();
+  withdrawals.unshift(wReq);
+  DB.setWithdrawals(withdrawals);
+
+  // Instant Cross-Device Broadcast to Admin Console via LiveSync
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'WITHDRAWAL_NEW',
+      withdrawal: wReq
+    });
+  }
+
+  if (typeof CloudSync !== 'undefined' && CloudSync.pushWithdrawal) {
+    CloudSync.pushWithdrawal(wReq);
+  }
+
+  addTransaction(currentUser.phone, `Withdrawal Request (${channelName})`, -amount, 'DEBIT');
+
+  const successMsg = currentWithdrawChannel === 'USDT'
+    ? `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)} ($${netUsdt} USDT at $1 = ₹100)\nStatus: Pending Admin Approval`
+    : `Withdrawal request submitted successfully!\n\nChannel: ${channelName}\nNet Amount: ₹${netAmount.toFixed(2)}\nStatus: Pending Admin Approval`;
+
+  alert(successMsg);
+  closeModal('modal-withdrawal');
+  renderWalletTab();
 }
 
 function handleBankCardSubmit(e) {
@@ -2571,27 +2842,42 @@ function adminAutoPayout(wId) {
   const w = withdrawals.find(item => item.id === wId || item.docId === wId);
   if (!w || w.status === 'Completed' || w.status === 'Complete') return;
 
-  if (confirm(`Approve & Auto-Payout ₹${w.amount} for user ${w.phone}?`)) {
-    w.status = 'Completed';
-    DB.setWithdrawals(withdrawals);
+  w.status = 'Completed';
+  DB.setWithdrawals(withdrawals);
 
-    if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
-      CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Completed');
-    }
-
-    const users = DB.getUsers();
-    if (users[w.phone]) {
-      users[w.phone].totalWithdrawal = (users[w.phone].totalWithdrawal || 0) + w.amount;
-      DB.setUsers(users);
-      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
-        CloudSync.pushUser(users[w.phone]);
-      }
-    }
-
-    addTransaction(w.phone, 'Withdrawal Approved & Paid', -w.amount, 'DEBIT');
-    showToast(`Withdrawal ₹${w.amount} approved & paid successfully!`);
-    openAdminPanel();
+  if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
+    CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Completed');
   }
+
+  const users = DB.getUsers();
+  if (users[w.phone]) {
+    users[w.phone].totalWithdrawal = (users[w.phone].totalWithdrawal || 0) + w.amount;
+    DB.setUsers(users);
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(users[w.phone]);
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === w.phone) {
+      currentUser = Object.assign(currentUser, users[w.phone]);
+      DB.saveUser(currentUser);
+    }
+  }
+
+  addTransaction(w.phone, 'Withdrawal Approved & Paid', -w.amount, 'DEBIT');
+
+  // Broadcast to LiveSync immediately across all devices
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'WITHDRAWAL_STATUS',
+      withdrawalId: w.id,
+      docId: w.docId,
+      status: 'Completed',
+      userPhone: w.phone,
+      amount: w.amount
+    });
+  }
+
+  showToast(`Withdrawal ₹${w.amount} approved & paid successfully! ✓`);
+  openAdminPanel();
 }
 
 function adminRejectWithdrawal(wId) {
@@ -2599,28 +2885,43 @@ function adminRejectWithdrawal(wId) {
   const w = withdrawals.find(item => item.id === wId || item.docId === wId);
   if (!w || w.status === 'Rejected') return;
 
-  if (confirm(`Reject withdrawal ₹${w.amount} and refund balance to user ${w.phone}?`)) {
-    w.status = 'Rejected';
-    DB.setWithdrawals(withdrawals);
+  w.status = 'Rejected';
+  DB.setWithdrawals(withdrawals);
 
-    if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
-      CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Rejected');
-    }
-
-    const users = DB.getUsers();
-    if (users[w.phone]) {
-      users[w.phone].balance = (users[w.phone].balance || 0) + w.amount;
-      users[w.phone].availableCapital = users[w.phone].balance;
-      DB.setUsers(users);
-      addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
-      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
-        CloudSync.pushUser(users[w.phone]);
-      }
-    }
-
-    showToast('Withdrawal rejected & balance refunded to user.');
-    openAdminPanel();
+  if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
+    CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Rejected');
   }
+
+  const users = DB.getUsers();
+  if (users[w.phone]) {
+    users[w.phone].balance = (users[w.phone].balance || 0) + w.amount;
+    users[w.phone].availableCapital = users[w.phone].balance;
+    DB.setUsers(users);
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(users[w.phone]);
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === w.phone) {
+      currentUser = Object.assign(currentUser, users[w.phone]);
+      DB.saveUser(currentUser);
+    }
+  }
+
+  addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
+
+  // Broadcast to LiveSync immediately across all devices
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'WITHDRAWAL_STATUS',
+      withdrawalId: w.id,
+      docId: w.docId,
+      status: 'Rejected',
+      userPhone: w.phone,
+      amount: w.amount
+    });
+  }
+
+  showToast('Withdrawal rejected & balance refunded to user. ✓');
+  openAdminPanel();
 }
 
 function renderAdminUsers() {
@@ -2671,7 +2972,10 @@ function renderAdminUsers() {
               <div style="font-size:16px; font-weight:900; color:#f5a623;">₹${(u.totalRecharged || 0)}</div>
             </div>
 
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button onclick="openAddFeesModal('${u.phone}')" style="background:#10b981; color:#060d19; border:none; padding:6px 12px; border-radius:6px; font-weight:900; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                <i class="fa-solid fa-plus-circle"></i> + Add Fees
+              </button>
               <button onclick="showUserBreakdown('${u.phone}')" style="background:transparent; border:1px solid #10b981; color:#10b981; padding:6px 12px; border-radius:6px; font-weight:800; font-size:11px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                 <i class="fa-solid fa-chart-pie"></i> Breakdown & History
               </button>
@@ -2766,11 +3070,52 @@ function quickAdjustBalance(phone) {
 }
 
 function adminAdjustUserBalance() {
-  const query = prompt('Enter User Phone Number, UID, or Invite Code to Manage:');
-  if (!query) return;
+  openAddFeesModal(null);
+}
+
+function openAddFeesModal(phone) {
+  const phoneInput = document.getElementById('addfees-user-phone');
+  const amountInput = document.getElementById('addfees-amount');
+  const reasonInput = document.getElementById('addfees-reason');
+  if (phoneInput) phoneInput.value = phone || '';
+  if (amountInput) amountInput.value = '';
+  if (reasonInput) reasonInput.value = 'Fees / Balance Credit';
+  openModal('modal-admin-add-fees');
+  if (phoneInput && !phone) phoneInput.focus();
+  else if (amountInput) amountInput.focus();
+}
+
+function selectAddFeesPreset(amount) {
+  const amountInput = document.getElementById('addfees-amount');
+  if (amountInput) {
+    amountInput.value = amount;
+    amountInput.focus();
+  }
+}
+
+async function handleAddFeesSubmit(e) {
+  if (e) e.preventDefault();
+  const phoneInput = document.getElementById('addfees-user-phone');
+  const amountInput = document.getElementById('addfees-amount');
+  const reasonInput = document.getElementById('addfees-reason');
+
+  const query = (phoneInput?.value || '').trim();
+  const amount = parseFloat(amountInput?.value) || 0;
+  const reason = (reasonInput?.value || '').trim() || 'Admin Fees / Balance Credit';
+
+  if (!query) {
+    alert('Please enter a user phone number or UID.');
+    return;
+  }
+  if (amount <= 0) {
+    alert('Please enter a valid amount greater than 0.');
+    return;
+  }
+
   const users = DB.getUsers();
-  let targetPhone = null;
-  const qClean = query.trim().toLowerCase();
+  let targetUser = null;
+  const qClean = query.toLowerCase();
+
   for (let p in users) {
     const u = users[p];
     if (
@@ -2779,15 +3124,63 @@ function adminAdjustUserBalance() {
       (u.uid && String(u.uid).toLowerCase() === qClean) || 
       (u.inviteCode && String(u.inviteCode).toLowerCase() === qClean)
     ) {
-      targetPhone = u.phone || p;
+      targetUser = u;
       break;
     }
   }
-  if (!targetPhone) {
-    alert('User not found!');
-    return;
+
+  if (!targetUser) {
+    const proceed = confirm(`User "${query}" was not found in registered accounts. Would you like to create and credit phone ${query}?`);
+    if (!proceed) return;
+    targetUser = {
+      phone: query,
+      password: 'User@2026',
+      balance: 0,
+      availableCapital: 0,
+      totalIncome: 0,
+      totalRecharged: 0,
+      regDate: getTodayDateStr(),
+      registeredAt: new Date().toISOString()
+    };
+    users[query] = targetUser;
   }
-  openUserManageModal(targetPhone);
+
+  targetUser.balance = (targetUser.balance || 0) + amount;
+  targetUser.availableCapital = targetUser.balance;
+  targetUser.totalRecharged = (targetUser.totalRecharged || 0) + amount;
+  targetUser.totalDeposit = targetUser.totalRecharged;
+
+  DB.setUsers(users);
+
+  // Add ledger transaction
+  addTransaction(targetUser.phone, `${reason} (+₹${amount})`, amount, 'CREDIT');
+
+  // If currentUser is this user, update session immediately
+  if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === targetUser.phone) {
+    currentUser = Object.assign(currentUser, targetUser);
+    DB.saveUser(currentUser);
+  }
+
+  // Push to Firestore in background
+  if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+    CloudSync.pushUser(targetUser);
+  }
+
+  // Broadcast to LiveSync immediately across all devices!
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    await LiveSync.broadcast({
+      type: 'FEES_ADDED',
+      userPhone: targetUser.phone,
+      amount: amount,
+      reason: reason,
+      user: targetUser
+    });
+  }
+
+  showToast(`Successfully credited ₹${amount} to ${targetUser.phone}! ✓`);
+  closeModal('modal-admin-add-fees');
+  if (typeof renderAdminUsers === 'function') renderAdminUsers();
+  if (typeof openAdminPanel === 'function') openAdminPanel();
 }
 
 function openUserManageModal(phone) {
@@ -2877,6 +3270,11 @@ function saveUserManageChanges(e) {
 
   DB.setUsers(users);
 
+  if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === u.phone) {
+    currentUser = Object.assign(currentUser, u);
+    DB.saveUser(currentUser);
+  }
+
   if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
     CloudSync.pushUser(u);
   }
@@ -2885,6 +3283,14 @@ function saveUserManageChanges(e) {
   const balDiff = newBal - oldBal;
   if (Math.abs(balDiff) > 0.01) {
     addTransaction(u.phone, `Admin Manual Update (${balDiff > 0 ? 'Credit' : 'Debit'})`, balDiff, balDiff > 0 ? 'CREDIT' : 'DEBIT');
+  }
+
+  // Real-time broadcast to all devices
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'USER_UPDATE',
+      user: u
+    });
   }
 
   showToast(`Successfully updated account details for ${u.phone}! ✓`);
@@ -2982,6 +3388,14 @@ function renderAdminReferrals() {
   });
 }
 
+function renderAdminRecharges() {
+  filterAdminRecharges(currentRechargeSubFilter || 'all');
+}
+
+function renderAdminWithdrawals() {
+  filterAdminWithdrawals(currentWithdrawalSubFilter || 'pending');
+}
+
 function filterAdminRecharges(subFilter) {
   currentRechargeSubFilter = subFilter;
 
@@ -3005,11 +3419,11 @@ function filterAdminRecharges(subFilter) {
   let filtered = recharges;
 
   if (subFilter === 'pending') {
-    filtered = recharges.filter(r => r.status === 'Pending');
+    filtered = recharges.filter(r => (r.status || '').toLowerCase() === 'pending');
   } else if (subFilter === 'completed') {
-    filtered = recharges.filter(r => r.status === 'Complete' || r.status === 'Completed');
+    filtered = recharges.filter(r => (r.status || '').toLowerCase() === 'completed' || (r.status || '').toLowerCase() === 'complete');
   } else if (subFilter === 'rejected') {
-    filtered = recharges.filter(r => r.status === 'Rejected');
+    filtered = recharges.filter(r => (r.status || '').toLowerCase() === 'rejected');
   }
 
   renderAdminRechargesCards(filtered);
@@ -3027,8 +3441,8 @@ function renderAdminRechargesCards(list) {
   }
 
   list.forEach(r => {
-    const isPending = r.status === 'Pending';
-    const isCompleted = r.status === 'Complete' || r.status === 'Completed';
+    const isPending = (r.status || '').toLowerCase() === 'pending';
+    const isCompleted = (r.status || '').toLowerCase() === 'complete' || (r.status || '').toLowerCase() === 'completed';
 
     let badgeBg = '#f59e0b';
     let badgeText = r.status || 'Pending';
@@ -3093,6 +3507,9 @@ function adminApproveRecharge(rechargeId) {
   const users = DB.getUsers();
   const phone = req.phone || req.userPhone;
   const user = users[phone];
+  let inviterPhone = null;
+  let inviterComm = 0;
+
   if (user) {
     user.balance = (user.balance || 0) + req.amount;
     user.availableCapital = user.balance;
@@ -3115,13 +3532,14 @@ function adminApproveRecharge(rechargeId) {
     }
 
     if (inviter) {
-      const comm = req.amount * 0.10;
-      inviter.balance = (inviter.balance || 0) + comm;
+      inviterPhone = inviter.phone;
+      inviterComm = req.amount * 0.10;
+      inviter.balance = (inviter.balance || 0) + inviterComm;
       inviter.availableCapital = inviter.balance;
-      inviter.totalIncome = (inviter.totalIncome || 0) + comm;
-      inviter.referralCommissions = (inviter.referralCommissions || 0) + comm;
+      inviter.totalIncome = (inviter.totalIncome || 0) + inviterComm;
+      inviter.referralCommissions = (inviter.referralCommissions || 0) + inviterComm;
 
-      addTransaction(inviter.phone, `10% Referral Comm from ${user.phone}`, comm, 'CREDIT');
+      addTransaction(inviter.phone, `10% Referral Comm from ${user.phone}`, inviterComm, 'CREDIT');
       if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
         CloudSync.pushUser(inviter);
       }
@@ -3132,9 +3550,28 @@ function adminApproveRecharge(rechargeId) {
     if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
       CloudSync.pushUser(user);
     }
+
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone === user.phone) {
+      currentUser = Object.assign(currentUser, user);
+      DB.saveUser(currentUser);
+    }
   }
 
-  showToast(`Recharge ₹${req.amount} Approved & Credited!`);
+  // Real-time broadcast to all devices via LiveSync
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'RECHARGE_STATUS',
+      rechargeId: req.id,
+      docId: req.docId,
+      status: 'Completed',
+      userPhone: phone,
+      amount: req.amount,
+      inviterPhone: inviterPhone,
+      inviterComm: inviterComm
+    });
+  }
+
+  showToast(`Recharge ₹${req.amount} Approved & Credited! ✓`);
   openAdminPanel();
 }
 
@@ -3150,7 +3587,18 @@ function adminRejectRecharge(rechargeId) {
     CloudSync.updateRechargeStatus(req.docId || req.id, 'Rejected');
   }
 
-  showToast('Recharge request rejected.');
+  if (typeof LiveSync !== 'undefined' && LiveSync.broadcast) {
+    LiveSync.broadcast({
+      type: 'RECHARGE_STATUS',
+      rechargeId: req.id,
+      docId: req.docId,
+      status: 'Rejected',
+      userPhone: req.phone || req.userPhone,
+      amount: req.amount
+    });
+  }
+
+  showToast('Recharge request rejected. ✓');
   openAdminPanel();
 }
 
