@@ -1,3 +1,137 @@
+// Firestore Cloud Database Configuration
+const FIRESTORE_CONFIG = {
+  projectId: 'walthx-1b87d',
+  apiKey: 'AIzaSyCuHEeFTtjzQkSXPYj0hwI_fYuND-rS4q8',
+  baseRestUrl: 'https://firestore.googleapis.com/v1/projects/walthx-1b87d/databases/(default)/documents'
+};
+
+function jsonToFirestore(obj) {
+  const fields = {};
+  for (const k in obj) {
+    const v = obj[k];
+    if (v === null || v === undefined) {
+      fields[k] = { nullValue: null };
+    } else if (typeof v === 'boolean') {
+      fields[k] = { booleanValue: v };
+    } else if (typeof v === 'number') {
+      fields[k] = Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    } else if (typeof v === 'string') {
+      fields[k] = { stringValue: v };
+    } else if (typeof v === 'object') {
+      fields[k] = { stringValue: JSON.stringify(v) };
+    }
+  }
+  return { fields };
+}
+
+function firestoreToJson(doc) {
+  if (!doc || !doc.fields) return null;
+  const obj = {};
+  for (const k in doc.fields) {
+    const valObj = doc.fields[k];
+    if ('stringValue' in valObj) {
+      const s = valObj.stringValue;
+      if ((s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))) {
+        try { obj[k] = JSON.parse(s); } catch(e) { obj[k] = s; }
+      } else {
+        obj[k] = s;
+      }
+    } else if ('integerValue' in valObj) {
+      obj[k] = parseInt(valObj.integerValue, 10);
+    } else if ('doubleValue' in valObj) {
+      obj[k] = parseFloat(valObj.doubleValue);
+    } else if ('booleanValue' in valObj) {
+      obj[k] = valObj.booleanValue;
+    } else if ('nullValue' in valObj) {
+      obj[k] = null;
+    }
+  }
+  return obj;
+}
+
+// Background Cloud Synchronization Engine (Firebase Firestore Cross-Device Sync)
+const CloudSync = {
+  isSyncingUsers: false,
+
+  pushUser: async (user) => {
+    if (!user || !user.phone || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      const docId = encodeURIComponent(String(user.phone).trim());
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/extro_users/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey;
+      const payload = JSON.stringify(jsonToFirestore(user));
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 6000);
+      await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        signal: controller.signal
+      });
+      clearTimeout(tid);
+    } catch(e) {}
+  },
+
+  pullUsers: async (onUpdated) => {
+    if (typeof window === 'undefined' || !window.fetch || CloudSync.isSyncingUsers) return;
+    CloudSync.isSyncingUsers = true;
+    try {
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/extro_users?pageSize=300&key=' + FIRESTORE_CONFIG.apiKey;
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(tid);
+      if (res && res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.documents)) {
+          const localUsers = DB.getUsers();
+          let changed = false;
+          json.documents.forEach(doc => {
+            const rUser = firestoreToJson(doc);
+            if (rUser && rUser.phone) {
+              const p = rUser.phone;
+              if (!localUsers[p]) {
+                localUsers[p] = rUser;
+                changed = true;
+              } else {
+                for (let k in rUser) {
+                  if (localUsers[p][k] === undefined || localUsers[p][k] === null || localUsers[p][k] === '') {
+                    localUsers[p][k] = rUser[k];
+                    changed = true;
+                  }
+                }
+              }
+            }
+          });
+          if (changed) {
+            try { localStorage.setItem('extro_users', JSON.stringify(localUsers)); } catch(e) {}
+            if (typeof onUpdated === 'function') onUpdated();
+          }
+        }
+      }
+    } catch(e) {} finally {
+      CloudSync.isSyncingUsers = false;
+    }
+  },
+
+  startSyncInterval: () => {
+    if (typeof window === 'undefined') return;
+    setInterval(() => {
+      CloudSync.pullUsers(() => {
+        const activeTab = document.querySelector('.tab-content.active');
+        if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
+        if (activeTab && activeTab.id === 'tab-mine') renderMineTab();
+      });
+    }, 15000);
+
+    window.addEventListener('focus', () => {
+      CloudSync.pullUsers(() => {
+        const activeTab = document.querySelector('.tab-content.active');
+        if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
+      });
+    });
+  }
+};
+
 /**
  * Extro Exchange Application Logic
  * Pure JS State Management with LocalStorage
@@ -16,6 +150,13 @@ const DB = {
   },
   setUsers: (users) => {
     try { localStorage.setItem('extro_users', JSON.stringify(users)); } catch(e) {}
+    try {
+      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+        if (typeof currentUser !== 'undefined' && currentUser && currentUser.phone && users[currentUser.phone]) {
+          CloudSync.pushUser(users[currentUser.phone]);
+        }
+      }
+    } catch(e) {}
   },
   getActivePhone: () => {
     try { return localStorage.getItem('extro_active_phone') || ''; } catch(e) { return ''; }
@@ -201,12 +342,49 @@ function initApp() {
     const phone = DB.getActivePhone();
     const users = DB.getUsers();
 
-    if (phone && users[phone]) {
+    if (inviteParam) {
+      // User arrived via an invitation link (?invite=...)
+      if (phone && users[phone]) {
+        currentUser = users[phone];
+        const myInviteCode = getUserInviteCode(currentUser);
+        // If current logged-in user is NOT the owner of this invite code
+        if (myInviteCode !== inviteParam && currentUser.phone !== inviteParam) {
+          showMainApp();
+          setTimeout(() => {
+            const wantNew = confirm(`You opened an invitation link (Invite Code: ${inviteParam}).\n\nDo you want to register a NEW account under this invite link?\n\n• Click OK to Register New Account\n• Click Cancel to stay logged in as ${currentUser.phone}`);
+            if (wantNew) {
+              DB.setActivePhone('');
+              currentUser = null;
+              showAuthPage();
+              showRegisterBox();
+            }
+          }, 350);
+        } else {
+          showMainApp();
+        }
+      } else {
+        // Not logged in -> Directly show Register form with invite code prefilled
+        showAuthPage();
+        showRegisterBox();
+      }
+    } else if (phone && users[phone]) {
       currentUser = users[phone];
       getUserInviteCode(currentUser);
       showMainApp();
     } else {
       showAuthPage();
+    }
+
+    // Start background Firestore cross-device sync
+    if (typeof CloudSync !== 'undefined') {
+      CloudSync.pullUsers(() => {
+        if (currentUser) {
+          const activeTab = document.querySelector('.tab-content.active');
+          if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
+          if (activeTab && activeTab.id === 'tab-mine') renderMineTab();
+        }
+      });
+      CloudSync.startSyncInterval();
     }
 
     // Auto banner carousel slider
@@ -375,6 +553,11 @@ function saveUser(user) {
   users[user.phone] = user;
   DB.setUsers(users);
   currentUser = user;
+  try {
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(user);
+    }
+  } catch(e) {}
 }
 
 // Switch Bottom Nav Tabs
@@ -631,8 +814,14 @@ function handleRegister(e) {
   DB.setActivePhone(phone);
   currentUser = newUser;
 
-  const inviterInfo = referrerPhone ? ` (Linked to Inviter: ${referrerPhone})` : '';
-  alert(`Registration successful! Welcome to Extro Exchange.${inviterInfo}`);
+  try {
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(newUser);
+    }
+  } catch(e) {}
+
+  const inviterDisplay = referrerPhone ? referrerPhone : (inviteCode || 'Direct');
+  alert(`🎉 REGISTRATION SUCCESSFUL!\n\n📱 Registered Account: ${phone}\n🔗 Inviter / Sponsor: ${inviterDisplay}\n\n⚠️ IMPORTANT NOTE:\nYou are now inside your NEW account (${phone}).\n\n• The Team tab below shows users invited by YOU.\n• To view this new user listed under your Inviter's team, please logout and login to your Inviter's account (${inviterDisplay})!`);
   showMainApp();
 }
 
@@ -764,6 +953,15 @@ function renderTeamTab() {
   if (elRechargedL2) elRechargedL2.innerText = `${l2Recharged}`;
   if (elRechargedL3) elRechargedL3.innerText = `${l3Recharged}`;
 
+  const teamMyPhoneEl = document.getElementById('team-my-phone');
+  const teamMySponsorEl = document.getElementById('team-my-sponsor');
+  if (teamMyPhoneEl) {
+    teamMyPhoneEl.innerText = currentUser.phone || '--';
+  }
+  if (teamMySponsorEl) {
+    teamMySponsorEl.innerText = currentUser.referredBy ? currentUser.referredBy : 'Direct (Platform)';
+  }
+
   const tbody = document.getElementById('team-members-tbody');
   if (!tbody) return;
   tbody.innerHTML = '';
@@ -787,14 +985,23 @@ function renderTeamTab() {
   }
 
   currentList.forEach(m => {
+    const isRecharged = isUserRecharged(m);
     const maskedPhone = m.phone.length > 5 
       ? m.phone.substring(0, 3) + '****' + m.phone.substring(m.phone.length - 2)
       : m.phone;
+    const rechargeColor = isRecharged ? '#10b981' : '#94a3b8';
+    const statusBadge = isRecharged
+      ? `<span style="display:inline-block; font-size:10px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.12); padding:2px 6px; border-radius:4px; margin-top:2px;">✓ Recharged</span>`
+      : `<span style="display:inline-block; font-size:10px; font-weight:600; color:#94a3b8; background:rgba(148,163,184,0.12); padding:2px 6px; border-radius:4px; margin-top:2px;">Registered (₹0)</span>`;
+
     tbody.innerHTML += `
       <tr>
-        <td>${getTodayDateStr()}</td>
-        <td>${maskedPhone}</td>
-        <td style="color:#f5a623; font-weight:bold;">₹${(m.totalRecharged || 0).toFixed(2)}</td>
+        <td style="font-size:12px; color:#94a3b8;">${getTodayDateStr()}</td>
+        <td style="font-weight:700; font-size:13px; color:#ffffff;">${maskedPhone}</td>
+        <td style="text-align:right;">
+          <div style="color:${rechargeColor}; font-weight:800; font-size:13px;">₹${(m.totalRecharged || 0).toFixed(2)}</div>
+          ${statusBadge}
+        </td>
       </tr>
     `;
   });
@@ -974,6 +1181,10 @@ function renderMineTab() {
   document.getElementById('mine-user-phone').innerText = maskedPhone;
   document.getElementById('mine-user-uid').innerText = `UID:${currentUser.uid}`;
   document.getElementById('mine-user-vip').innerText = `VIP${currentUser.vipLevel || 0}`;
+  const mineInviterEl = document.getElementById('mine-user-inviter');
+  if (mineInviterEl) {
+    mineInviterEl.innerText = currentUser.referredBy ? `Invited By: ${currentUser.referredBy}` : `Direct Member`;
+  }
 
   document.getElementById('mine-total-bal').innerText = `${(currentUser.balance || 0).toFixed(2)} Rs`;
   document.getElementById('mine-today-inc').innerText = `${(currentUser.todayIncome || 0).toFixed(2)} Rs`;
@@ -1693,6 +1904,14 @@ function switchAdminTab(tab) {
 }
 
 function openAdminPanel() {
+  if (typeof CloudSync !== 'undefined' && CloudSync.pullUsers) {
+    CloudSync.pullUsers(() => {
+      const freshUsers = DB.getUsers();
+      const elUsersNow = document.getElementById('admin-card-users');
+      if (elUsersNow) elUsersNow.innerText = Object.keys(freshUsers).length;
+      if (currentAdminTab === 'users') renderAdminUsersList();
+    });
+  }
   const users = DB.getUsers();
   const recharges = DB.getRecharges();
   const withdrawals = DB.getWithdrawals();

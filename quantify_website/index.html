@@ -187,6 +187,24 @@
           <div class="page-title">Extro Team Promotion</div>
         </div>
 
+        
+        <!-- Current Account & Inviter Card -->
+        <div class="team-sponsor-card" style="background: linear-gradient(135deg, #0d1829, #172554); border: 1px solid #1e3a8a; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Current Logged-in User</div>
+              <div id="team-my-phone" style="font-size: 14px; font-weight: 800; color: #ffffff; margin-top: 2px;">--</div>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 10px; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">My Inviter (Sponsor)</div>
+              <div id="team-my-sponsor" style="font-size: 13px; font-weight: 800; color: #38bdf8; margin-top: 2px;">Direct (Platform)</div>
+            </div>
+          </div>
+          <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #fbbf24; line-height: 1.4; display: flex; align-items: flex-start; gap: 6px;">
+            <span>ℹ️</span>
+            <span><b>Team Rules:</b> The list below shows users registered with <u>YOUR invite link</u>. If you were invited by someone, your account appears in <u>THEIR team list</u>!</span>
+          </div>
+        </div>
         <!-- Team Tabs Badges -->
         <div class="team-tabs">
           <div id="team-btn-l1" class="team-tab-btn active" onclick="switchTeamLevel('L1', this)">
@@ -332,6 +350,7 @@
               <span class="badge-copy" onclick="copyInviteLink()">copy</span>
             </div>
             <div id="mine-user-uid" class="user-uid">UID:705815</div>
+            <div id="mine-user-inviter" style="font-size: 11px; color: #38bdf8; font-weight: 700; margin-top: 3px;">Invited By: Direct</div>
           </div>
           <div id="mine-user-vip" class="vip-badge">VIP0</div>
         </div>
@@ -1355,6 +1374,6 @@
     <span id="toast-msg">Copied to clipboard!</span>
   </div>
 
-  <script src="app.js?v=2.0.5"></script>
+  <script src="app.js?v=2.0.6"></script>
 </body>
 </html>
