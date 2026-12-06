@@ -52,22 +52,45 @@ function firestoreToJson(doc) {
 // Background Cloud Synchronization Engine (Firebase Firestore Cross-Device Sync)
 const CloudSync = {
   isSyncingUsers: false,
+  isFetchingTeam: false,
 
   pushUser: async (user) => {
     if (!user || !user.phone || typeof window === 'undefined' || !window.fetch) return;
     try {
       const docId = encodeURIComponent(String(user.phone).trim());
-      const url = FIRESTORE_CONFIG.baseRestUrl + '/extro_users/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey;
-      const payload = JSON.stringify(jsonToFirestore(user));
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 6000);
-      await fetch(url, {
+      const payloadExtro = JSON.stringify(jsonToFirestore(user));
+      
+      const firestoreUserObj = {
+        phone: String(user.phone).trim(),
+        password: String(user.password || ''),
+        paymentPassword: String(user.paymentPassword || user.password || ''),
+        refId: String(user.refId || user.inviteCode || (user.phone === '9350825580' ? '40439084' : '')),
+        invitedBy: String(user.invitedBy || user.referredBy || ''),
+        availableCapital: Number(user.availableCapital !== undefined ? user.availableCapital : (user.balance || 0)),
+        totalDeposit: Number(user.totalDeposit !== undefined ? user.totalDeposit : (user.totalRecharged || 0)),
+        totalWithdrawal: Number(user.totalWithdrawal || 0),
+        commissions: Number(user.commissions || 0),
+        referralCommissions: Number(user.referralCommissions || 0),
+        vipLevel: typeof user.vipLevel === 'number' ? `VIP ${user.vipLevel}` : (user.vipLevel || 'VIP 0'),
+        updatedAt: new Date().toISOString()
+      };
+      if (user.registeredAt) firestoreUserObj.registeredAt = user.registeredAt;
+      const payloadUsers = JSON.stringify(jsonToFirestore(firestoreUserObj));
+
+      // Push to both 'users' and 'extro_users' collections
+      const p1 = fetch(FIRESTORE_CONFIG.baseRestUrl + '/users/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        signal: controller.signal
-      });
-      clearTimeout(tid);
+        body: payloadUsers
+      }).catch(() => {});
+
+      const p2 = fetch(FIRESTORE_CONFIG.baseRestUrl + '/extro_users/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: payloadExtro
+      }).catch(() => {});
+
+      await Promise.allSettled([p1, p2]);
     } catch(e) {}
   },
 
@@ -75,10 +98,10 @@ const CloudSync = {
     if (typeof window === 'undefined' || !window.fetch || CloudSync.isSyncingUsers) return;
     CloudSync.isSyncingUsers = true;
     try {
-      const url = FIRESTORE_CONFIG.baseRestUrl + '/extro_users?pageSize=300&key=' + FIRESTORE_CONFIG.apiKey;
+      const urlExtro = FIRESTORE_CONFIG.baseRestUrl + '/extro_users?pageSize=300&key=' + FIRESTORE_CONFIG.apiKey;
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(url, { signal: controller.signal });
+      const res = await fetch(urlExtro, { signal: controller.signal });
       clearTimeout(tid);
       if (res && res.ok) {
         const json = await res.json();
@@ -302,17 +325,20 @@ function getInviteFromUrl() {
 
 // Helper: Get or generate unique invitation code for a user
 function getUserInviteCode(user) {
-  if (!user) return '568052';
-  if (!user.inviteCode) {
-    user.inviteCode = String(Math.floor(100000 + Math.random() * 900000));
-    try {
-      const users = DB.getUsers();
-      if (users[user.phone]) {
-        users[user.phone].inviteCode = user.inviteCode;
-        DB.setUsers(users);
-      }
-    } catch(e) {}
-  }
+  if (!user) return '40439084';
+  if (user.refId && String(user.refId).trim()) return String(user.refId).trim();
+  if (user.inviteCode && String(user.inviteCode).trim()) return String(user.inviteCode).trim();
+  if (user.phone === '9350825580') return '40439084';
+  user.refId = String(Math.floor(10000000 + Math.random() * 90000000));
+  user.inviteCode = user.refId;
+  try {
+    const users = DB.getUsers();
+    if (users[user.phone]) {
+      users[user.phone].refId = user.refId;
+      users[user.phone].inviteCode = user.inviteCode;
+      DB.setUsers(users);
+    }
+  } catch(e) {}
   return user.inviteCode;
 }
 
@@ -467,6 +493,39 @@ function seedDefaultData() {
     users['admin'].password = 'Rahul@2026';
     users['admin'].isAdmin = true;
   }
+
+  if (!users['9350825580']) {
+    users['9350825580'] = {
+      phone: '9350825580',
+      password: 'Rahul123',
+      paymentPassword: 'Rahul123',
+      balance: 6868,
+      availableCapital: 6868,
+      totalIncome: 8510,
+      todayIncome: 0,
+      lastQuantifyDate: '',
+      lastSalaryDate: '',
+      totalRecharged: 0,
+      totalDeposit: 0,
+      commissions: 4220,
+      referralCommissions: 4290,
+      totalWithdrawal: 9375,
+      vipLevel: 1,
+      rawVipLevel: 'VIP 1',
+      uid: '40439084',
+      refId: '40439084',
+      inviteCode: '40439084',
+      referredBy: null,
+      invitedBy: null,
+      bankCard: null,
+      isAdmin: true
+    };
+  } else {
+    users['9350825580'].refId = '40439084';
+    users['9350825580'].inviteCode = '40439084';
+    users['9350825580'].isAdmin = true;
+    if (!users['9350825580'].password) users['9350825580'].password = 'Rahul123';
+  }
   if (!users['9876543210']) {
     users['9876543210'] = {
       phone: '9876543210',
@@ -593,16 +652,19 @@ function isUserRecharged(u) {
 
 // Helper: Check if a user was referred by targetUser (by phone, inviteCode, or uid)
 function isReferredBy(user, targetUser) {
-  if (!user || !user.referredBy || !targetUser) return false;
-  const rawRef = String(user.referredBy).trim();
+  if (!user || !targetUser) return false;
+  const rawRef = String(user.invitedBy || user.referredBy || '').trim();
+  if (!rawRef) return false;
   const ref = cleanReferralCode(rawRef).toLowerCase();
   if (!ref) return false;
 
   const targetPhone = String(targetUser.phone || '').trim().toLowerCase();
   const targetInvite = String(getUserInviteCode(targetUser) || '').trim().toLowerCase();
+  const targetRefId = String(targetUser.refId || '').trim().toLowerCase();
   const targetUid = String(targetUser.uid || '').trim().toLowerCase();
 
   if (targetInvite && ref === targetInvite) return true;
+  if (targetRefId && ref === targetRefId) return true;
   if (targetUid && ref === targetUid) return true;
   if (targetPhone && ref === targetPhone) return true;
   if (rawRef.toLowerCase() === targetPhone) return true;
@@ -795,16 +857,25 @@ function handleRegister(e) {
   const newUser = {
     phone: phone,
     password: password,
+    paymentPassword: password,
     balance: 0,
+    availableCapital: 0,
     totalIncome: 0,
     todayIncome: 0,
     lastQuantifyDate: '',
     lastSalaryDate: '',
     totalRecharged: 0,
+    totalDeposit: 0,
+    totalWithdrawal: 0,
+    commissions: 0,
+    referralCommissions: 0,
     vipLevel: 0,
     uid: uid,
+    refId: myInviteCode,
     inviteCode: myInviteCode,
     referredBy: referrerPhone,
+    invitedBy: referrerPhone,
+    registeredAt: new Date().toISOString(),
     bankCard: null,
     isAdmin: false
   };
@@ -986,20 +1057,23 @@ function renderTeamTab() {
 
   currentList.forEach(m => {
     const isRecharged = isUserRecharged(m);
-    const maskedPhone = m.phone.length > 5 
-      ? m.phone.substring(0, 3) + '****' + m.phone.substring(m.phone.length - 2)
-      : m.phone;
-    const rechargeColor = isRecharged ? '#10b981' : '#94a3b8';
+    const rechAmt = Number(m.totalDeposit !== undefined ? m.totalDeposit : (m.totalRecharged || 0));
+    const rechargeColor = isRecharged ? '#10b981' : '#0b1a30';
     const statusBadge = isRecharged
-      ? `<span style="display:inline-block; font-size:10px; font-weight:700; color:#10b981; background:rgba(16,185,129,0.12); padding:2px 6px; border-radius:4px; margin-top:2px;">✓ Recharged</span>`
-      : `<span style="display:inline-block; font-size:10px; font-weight:600; color:#94a3b8; background:rgba(148,163,184,0.12); padding:2px 6px; border-radius:4px; margin-top:2px;">Registered (₹0)</span>`;
+      ? `<span style="display:inline-block; font-size:10px; font-weight:800; color:#10b981; background:rgba(16,185,129,0.12); border:1px solid #10b981; padding:2px 6px; border-radius:4px; margin-top:2px;">✓ Recharged</span>`
+      : `<span style="display:inline-block; font-size:10px; font-weight:700; color:#64748b; background:rgba(100,116,139,0.12); border:1px solid #cbd5e1; padding:2px 6px; border-radius:4px; margin-top:2px;">Registered (₹0)</span>`;
+
+    const regDateStr = m.registeredAt ? (m.registeredAt.includes('T') ? m.registeredAt.split('T')[0] : m.registeredAt) : getTodayDateStr();
 
     tbody.innerHTML += `
       <tr>
-        <td style="font-size:12px; color:#94a3b8;">${getTodayDateStr()}</td>
-        <td style="font-weight:700; font-size:13px; color:#ffffff;">${maskedPhone}</td>
-        <td style="text-align:right;">
-          <div style="color:${rechargeColor}; font-weight:800; font-size:13px;">₹${(m.totalRecharged || 0).toFixed(2)}</div>
+        <td style="font-size:12px; color:#64748b; font-weight:600; padding:10px 8px;">${regDateStr}</td>
+        <td style="padding:10px 8px;">
+          <div style="font-weight:800; font-size:13px; color:#0b1a30; letter-spacing:0.5px;">${m.phone}</div>
+          <div style="font-size:10px; color:#64748b; font-weight:600;">UID: ${m.uid || m.refId || 'Member'}</div>
+        </td>
+        <td style="text-align:right; padding:10px 8px;">
+          <div style="color:${rechargeColor}; font-weight:900; font-size:13px;">₹${rechAmt.toFixed(2)}</div>
           ${statusBadge}
         </td>
       </tr>
