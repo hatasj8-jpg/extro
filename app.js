@@ -17,34 +17,54 @@ function jsonToFirestore(obj) {
       fields[k] = Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
     } else if (typeof v === 'string') {
       fields[k] = { stringValue: v };
+    } else if (Array.isArray(v)) {
+      fields[k] = { arrayValue: { values: v.map(item => (typeof item === 'object' ? { stringValue: JSON.stringify(item) } : { stringValue: String(item) })) } };
     } else if (typeof v === 'object') {
-      fields[k] = { stringValue: JSON.stringify(v) };
+      const subFields = {};
+      for (const subK in v) {
+        const subV = v[subK];
+        if (typeof subV === 'number') subFields[subK] = Number.isInteger(subV) ? { integerValue: String(subV) } : { doubleValue: subV };
+        else if (typeof subV === 'boolean') subFields[subK] = { booleanValue: subV };
+        else subFields[subK] = { stringValue: String(subV || '') };
+      }
+      fields[k] = { mapValue: { fields: subFields } };
     }
   }
   return { fields };
+}
+
+function firestoreValue(valObj) {
+  if (!valObj) return null;
+  if ('stringValue' in valObj) {
+    const s = valObj.stringValue;
+    if ((s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))) {
+      try { return JSON.parse(s); } catch(e) { return s; }
+    }
+    return s;
+  }
+  if ('integerValue' in valObj) return parseInt(valObj.integerValue, 10);
+  if ('doubleValue' in valObj) return parseFloat(valObj.doubleValue);
+  if ('booleanValue' in valObj) return valObj.booleanValue;
+  if ('timestampValue' in valObj) return valObj.timestampValue;
+  if ('mapValue' in valObj) {
+    const res = {};
+    const f = valObj.mapValue.fields || {};
+    for (const k in f) res[k] = firestoreValue(f[k]);
+    return res;
+  }
+  if ('arrayValue' in valObj) {
+    const vals = valObj.arrayValue.values || [];
+    return vals.map(v => firestoreValue(v));
+  }
+  if ('nullValue' in valObj) return null;
+  return null;
 }
 
 function firestoreToJson(doc) {
   if (!doc || !doc.fields) return null;
   const obj = {};
   for (const k in doc.fields) {
-    const valObj = doc.fields[k];
-    if ('stringValue' in valObj) {
-      const s = valObj.stringValue;
-      if ((s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'))) {
-        try { obj[k] = JSON.parse(s); } catch(e) { obj[k] = s; }
-      } else {
-        obj[k] = s;
-      }
-    } else if ('integerValue' in valObj) {
-      obj[k] = parseInt(valObj.integerValue, 10);
-    } else if ('doubleValue' in valObj) {
-      obj[k] = parseFloat(valObj.doubleValue);
-    } else if ('booleanValue' in valObj) {
-      obj[k] = valObj.booleanValue;
-    } else if ('nullValue' in valObj) {
-      obj[k] = null;
-    }
+    obj[k] = firestoreValue(doc.fields[k]);
   }
   return obj;
 }
@@ -52,7 +72,8 @@ function firestoreToJson(doc) {
 // Background Cloud Synchronization Engine (Firebase Firestore Cross-Device Sync)
 const CloudSync = {
   isSyncingUsers: false,
-  isFetchingTeam: false,
+  isSyncingRecharges: false,
+  isSyncingWithdrawals: false,
 
   pushUser: async (user) => {
     if (!user || !user.phone || typeof window === 'undefined' || !window.fetch) return;
@@ -98,60 +119,397 @@ const CloudSync = {
     if (typeof window === 'undefined' || !window.fetch || CloudSync.isSyncingUsers) return;
     CloudSync.isSyncingUsers = true;
     try {
+      const urlUsers = FIRESTORE_CONFIG.baseRestUrl + '/users?pageSize=300&key=' + FIRESTORE_CONFIG.apiKey;
       const urlExtro = FIRESTORE_CONFIG.baseRestUrl + '/extro_users?pageSize=300&key=' + FIRESTORE_CONFIG.apiKey;
+
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 7000);
+
+      const [resUsers, resExtro] = await Promise.allSettled([
+        fetch(urlUsers, { signal: controller.signal }),
+        fetch(urlExtro, { signal: controller.signal })
+      ]);
+      clearTimeout(tid);
+
+      const localUsers = DB.getUsers();
+      let changed = false;
+
+      const processDocs = (documents) => {
+        if (!Array.isArray(documents)) return;
+        documents.forEach(doc => {
+          const rUser = firestoreToJson(doc);
+          if (rUser && rUser.phone) {
+            const p = String(rUser.phone).trim();
+            if (!p) return;
+
+            const normalized = {
+              phone: p,
+              password: rUser.password || '',
+              paymentPassword: rUser.paymentPassword || rUser.password || '',
+              uid: rUser.uid || ('UID' + p.slice(-6)),
+              refId: rUser.refId || rUser.inviteCode || (p === '9350825580' ? '40439084' : ''),
+              inviteCode: rUser.refId || rUser.inviteCode || (p === '9350825580' ? '40439084' : ''),
+              invitedBy: rUser.invitedBy || rUser.referredBy || '',
+              referredBy: rUser.invitedBy || rUser.referredBy || '',
+              balance: Number(rUser.availableCapital !== undefined ? rUser.availableCapital : (rUser.balance || 0)),
+              availableCapital: Number(rUser.availableCapital !== undefined ? rUser.availableCapital : (rUser.balance || 0)),
+              totalRecharged: Number(rUser.totalDeposit !== undefined ? rUser.totalDeposit : (rUser.totalRecharged || 0)),
+              totalDeposit: Number(rUser.totalDeposit !== undefined ? rUser.totalDeposit : (rUser.totalRecharged || 0)),
+              totalWithdrawal: Number(rUser.totalWithdrawal || 0),
+              totalIncome: Number(rUser.commissions !== undefined ? rUser.commissions : (rUser.totalIncome || 0)),
+              commissions: Number(rUser.commissions || 0),
+              referralCommissions: Number(rUser.referralCommissions || 0),
+              vipLevel: typeof rUser.vipLevel === 'string' ? parseInt(rUser.vipLevel.replace(/\D/g, '') || '0') : (Number(rUser.vipLevel) || 0),
+              registeredAt: rUser.registeredAt || (rUser.createdAt ? new Date(rUser.createdAt).toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'))
+            };
+
+            if (rUser.bankCard) normalized.bankCard = rUser.bankCard;
+            else if (rUser.bankDetails) {
+              normalized.bankCard = {
+                name: rUser.bankDetails.accountHolder || '',
+                bankAcc: rUser.bankDetails.accountNumber || '',
+                ifsc: rUser.bankDetails.ifscCode || '',
+                bankName: rUser.bankDetails.bankName || 'Bank'
+              };
+            }
+
+            if (!localUsers[p]) {
+              localUsers[p] = normalized;
+              changed = true;
+            } else {
+              for (let k in normalized) {
+                if (localUsers[p][k] === undefined || localUsers[p][k] === null || localUsers[p][k] === '') {
+                  localUsers[p][k] = normalized[k];
+                  changed = true;
+                } else if ((k === 'balance' || k === 'availableCapital' || k === 'totalRecharged' || k === 'totalDeposit' || k === 'vipLevel' || k === 'totalIncome') && normalized[k] > localUsers[p][k]) {
+                  localUsers[p][k] = normalized[k];
+                  changed = true;
+                }
+              }
+            }
+          }
+        });
+      };
+
+      if (resUsers && resUsers.status === 'fulfilled' && resUsers.value && resUsers.value.ok) {
+        const json1 = await resUsers.value.json();
+        if (json1 && json1.documents) processDocs(json1.documents);
+      }
+      if (resExtro && resExtro.status === 'fulfilled' && resExtro.value && resExtro.value.ok) {
+        const json2 = await resExtro.value.json();
+        if (json2 && json2.documents) processDocs(json2.documents);
+      }
+
+      if (changed) {
+        try { localStorage.setItem('extro_users', JSON.stringify(localUsers)); } catch(e) {}
+        if (currentUser && localUsers[currentUser.phone]) {
+          currentUser = localUsers[currentUser.phone];
+        }
+        if (typeof onUpdated === 'function') onUpdated();
+      }
+    } catch(e) {
+      console.warn('[CloudSync pullUsers notice]:', e);
+    } finally {
+      CloudSync.isSyncingUsers = false;
+    }
+  },
+
+  pushRecharge: async (recharge) => {
+    if (!recharge || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      const docId = encodeURIComponent(String(recharge.id || recharge.rechargeId || ('RCH-' + Date.now())).trim());
+      const payload = {
+        rechargeId: String(recharge.id || recharge.rechargeId || docId),
+        userPhone: String(recharge.phone || recharge.userPhone || ''),
+        amount: Number(recharge.amount || 0),
+        utr: String(recharge.utr || ''),
+        method: String(recharge.channel || recharge.method || 'SilkPay UPI'),
+        status: recharge.status === 'Complete' ? 'Completed' : (recharge.status || 'Pending Verification'),
+        date: String(recharge.date || new Date().toLocaleDateString('en-GB')),
+        time: String(new Date().toLocaleTimeString()),
+        createdAt: new Date().toISOString()
+      };
+      const body = JSON.stringify(jsonToFirestore(payload));
+      await fetch(FIRESTORE_CONFIG.baseRestUrl + '/recharges/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+    } catch(e) {
+      console.warn('[CloudSync pushRecharge error]', e);
+    }
+  },
+
+  pullRecharges: async (onUpdated) => {
+    if (typeof window === 'undefined' || !window.fetch || CloudSync.isSyncingRecharges) return;
+    CloudSync.isSyncingRecharges = true;
+    try {
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/recharges?pageSize=200&key=' + FIRESTORE_CONFIG.apiKey;
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(urlExtro, { signal: controller.signal });
+      const res = await fetch(url, { signal: controller.signal });
       clearTimeout(tid);
       if (res && res.ok) {
         const json = await res.json();
         if (json && Array.isArray(json.documents)) {
-          const localUsers = DB.getUsers();
-          let changed = false;
-          json.documents.forEach(doc => {
-            const rUser = firestoreToJson(doc);
-            if (rUser && rUser.phone) {
-              const p = rUser.phone;
-              if (!localUsers[p]) {
-                localUsers[p] = rUser;
-                changed = true;
-              } else {
-                for (let k in rUser) {
-                  if (localUsers[p][k] === undefined || localUsers[p][k] === null || localUsers[p][k] === '') {
-                    localUsers[p][k] = rUser[k];
-                    changed = true;
-                  }
-                }
+          const cloudList = json.documents.map(doc => {
+            const data = firestoreToJson(doc);
+            const docName = doc.name ? doc.name.split('/').pop() : '';
+            const statusRaw = String(data.status || 'Pending').trim();
+            let normStatus = 'Pending';
+            if (statusRaw.toLowerCase().includes('complet')) normStatus = 'Complete';
+            else if (statusRaw.toLowerCase().includes('reject')) normStatus = 'Rejected';
+            else normStatus = 'Pending';
+
+            return {
+              id: data.rechargeId || docName,
+              docId: docName,
+              phone: data.userPhone || data.phone || 'Guest',
+              amount: Number(data.amount || 0),
+              utr: data.utr || 'N/A',
+              channel: data.method || data.channel || 'SilkPay UPI',
+              status: normStatus,
+              rawStatus: statusRaw,
+              date: data.date ? (data.time ? `${data.date} ${data.time}` : data.date) : (data.createdAt ? new Date(data.createdAt).toLocaleString() : new Date().toLocaleString()),
+              createdAt: data.createdAt
+            };
+          });
+
+          const localRecharges = DB.getRecharges();
+          const mergedMap = {};
+          cloudList.forEach(r => {
+            if (r.id) mergedMap[r.id] = r;
+            if (r.docId) mergedMap[r.docId] = r;
+            if (r.utr && r.utr.length >= 6) mergedMap['utr_' + r.utr] = r;
+          });
+
+          localRecharges.forEach(lr => {
+            const utrKey = lr.utr ? 'utr_' + lr.utr : null;
+            if (!mergedMap[lr.id] && (!utrKey || !mergedMap[utrKey])) {
+              mergedMap[lr.id] = lr;
+            } else {
+              const cloudMatch = mergedMap[lr.id] || (utrKey ? mergedMap[utrKey] : null);
+              if (cloudMatch && cloudMatch.status !== 'Pending') {
+                lr.status = cloudMatch.status;
+                lr.docId = cloudMatch.docId;
               }
             }
           });
-          if (changed) {
-            try { localStorage.setItem('extro_users', JSON.stringify(localUsers)); } catch(e) {}
-            if (typeof onUpdated === 'function') onUpdated();
-          }
+
+          const finalArr = Object.values(mergedMap).filter((item, idx, self) =>
+            self.findIndex(t => (t.id === item.id || (t.utr && item.utr && t.utr !== 'N/A' && t.utr === item.utr))) === idx
+          );
+          finalArr.sort((a, b) => (b.id > a.id ? 1 : -1));
+          DB.setRecharges(finalArr);
+          if (typeof onUpdated === 'function') onUpdated(finalArr);
         }
       }
-    } catch(e) {} finally {
-      CloudSync.isSyncingUsers = false;
+    } catch(e) {
+      console.warn('[CloudSync pullRecharges error]', e);
+    } finally {
+      CloudSync.isSyncingRecharges = false;
+    }
+  },
+
+  pushWithdrawal: async (w) => {
+    if (!w || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      const docId = encodeURIComponent(String(w.id || ('WTH-' + Date.now())).trim());
+      const payload = {
+        txId: String(w.id || docId),
+        reference: String(w.reference || w.id || docId),
+        userPhone: String(w.phone || w.userPhone || ''),
+        amount: Number(w.amount || 0),
+        taxDeduction: Number(w.tax || 0),
+        netReceived: Number(w.netAmount || 0),
+        channel: String(w.channel || 'Bank Card'),
+        status: w.status === 'Completed' ? 'Completed' : (w.status || 'Pending Approval'),
+        requestDate: String(w.date || new Date().toLocaleString()),
+        bankDetails: w.bankDetails || (w.bankCard ? {
+          accountHolder: w.bankCard.name || '',
+          accountNumber: w.bankCard.bankAcc || '',
+          ifscCode: w.bankCard.ifsc || '',
+          bankName: 'Bank'
+        } : {}),
+        usdtAddress: String(w.usdtAddress || ''),
+        createdAt: new Date().toISOString()
+      };
+      const body = JSON.stringify(jsonToFirestore(payload));
+      await fetch(FIRESTORE_CONFIG.baseRestUrl + '/withdrawals/' + docId + '?key=' + FIRESTORE_CONFIG.apiKey, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+    } catch(e) {
+      console.warn('[CloudSync pushWithdrawal error]', e);
+    }
+  },
+
+  pullWithdrawals: async (onUpdated) => {
+    if (typeof window === 'undefined' || !window.fetch || CloudSync.isSyncingWithdrawals) return;
+    CloudSync.isSyncingWithdrawals = true;
+    try {
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/withdrawals?pageSize=200&key=' + FIRESTORE_CONFIG.apiKey;
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(tid);
+      if (res && res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.documents)) {
+          const cloudList = json.documents.map(doc => {
+            const data = firestoreToJson(doc);
+            const docName = doc.name ? doc.name.split('/').pop() : '';
+            const statusRaw = String(data.status || 'Pending').trim();
+            let normStatus = 'Pending';
+            if (statusRaw.toLowerCase().includes('complet')) normStatus = 'Completed';
+            else if (statusRaw.toLowerCase().includes('reject')) normStatus = 'Rejected';
+            else normStatus = 'Pending';
+
+            return {
+              id: data.txId || data.reference || docName,
+              docId: docName,
+              phone: data.userPhone || data.phone || '',
+              amount: Number(data.amount || 0),
+              tax: Number(data.taxDeduction || data.tax || 0),
+              netAmount: Number(data.netReceived || data.netAmount || 0),
+              channel: data.channel || (data.usdtAddress ? 'USDT (BEP20)' : 'Bank Card'),
+              status: normStatus,
+              rawStatus: statusRaw,
+              date: data.requestDate || data.date || (data.createdAt ? new Date(data.createdAt).toLocaleString() : ''),
+              bankDetails: data.bankDetails || null,
+              usdtAddress: data.usdtAddress || '',
+              createdAt: data.createdAt
+            };
+          });
+
+          const localWithdrawals = DB.getWithdrawals();
+          const mergedMap = {};
+          cloudList.forEach(w => {
+            if (w.id) mergedMap[w.id] = w;
+            if (w.docId) mergedMap[w.docId] = w;
+          });
+          localWithdrawals.forEach(lw => {
+            if (!mergedMap[lw.id]) {
+              mergedMap[lw.id] = lw;
+            } else {
+              const cloudMatch = mergedMap[lw.id];
+              if (cloudMatch && cloudMatch.status !== 'Pending') {
+                lw.status = cloudMatch.status;
+                lw.docId = cloudMatch.docId;
+              }
+            }
+          });
+
+          const finalArr = Object.values(mergedMap).filter((item, idx, self) =>
+            self.findIndex(t => t.id === item.id) === idx
+          );
+          finalArr.sort((a, b) => (b.id > a.id ? 1 : -1));
+          DB.setWithdrawals(finalArr);
+          if (typeof onUpdated === 'function') onUpdated(finalArr);
+        }
+      }
+    } catch(e) {
+      console.warn('[CloudSync pullWithdrawals error]', e);
+    } finally {
+      CloudSync.isSyncingWithdrawals = false;
+    }
+  },
+
+  updateRechargeStatus: async (identifier, newStatus) => {
+    if (!identifier || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      const recharges = DB.getRecharges();
+      const match = recharges.find(r => r.id === identifier || r.docId === identifier);
+      const targetDocId = (match && match.docId) ? match.docId : identifier;
+      const docId = encodeURIComponent(String(targetDocId).trim());
+
+      const payload = {
+        status: newStatus === 'Complete' ? 'Completed' : newStatus,
+        updatedAt: new Date().toISOString()
+      };
+      if (newStatus === 'Completed' || newStatus === 'Complete') {
+        payload.approvedAt = new Date().toISOString();
+      } else if (newStatus === 'Rejected') {
+        payload.rejectedAt = new Date().toISOString();
+        payload.rejectReason = 'Rejected by Admin';
+      }
+
+      const body = JSON.stringify(jsonToFirestore(payload));
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/recharges/' + docId + '?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt&key=' + FIRESTORE_CONFIG.apiKey;
+      await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+    } catch(e) {
+      console.warn('[CloudSync updateRechargeStatus error]', e);
+    }
+  },
+
+  updateWithdrawalStatus: async (identifier, newStatus) => {
+    if (!identifier || typeof window === 'undefined' || !window.fetch) return;
+    try {
+      const withdrawals = DB.getWithdrawals();
+      const match = withdrawals.find(w => w.id === identifier || w.docId === identifier);
+      const targetDocId = (match && match.docId) ? match.docId : identifier;
+      const docId = encodeURIComponent(String(targetDocId).trim());
+
+      const payload = {
+        status: newStatus === 'Completed' ? 'Completed' : newStatus,
+        updatedAt: new Date().toISOString()
+      };
+      if (newStatus === 'Completed' || newStatus === 'Complete') {
+        payload.approvedAt = new Date().toISOString();
+        payload.payoutStatus = 'PAID';
+      } else if (newStatus === 'Rejected') {
+        payload.rejectedAt = new Date().toISOString();
+        payload.rejectReason = 'Rejected by Admin';
+      }
+
+      const body = JSON.stringify(jsonToFirestore(payload));
+      const url = FIRESTORE_CONFIG.baseRestUrl + '/withdrawals/' + docId + '?updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt&key=' + FIRESTORE_CONFIG.apiKey;
+      await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: body
+      });
+    } catch(e) {
+      console.warn('[CloudSync updateWithdrawalStatus error]', e);
     }
   },
 
   startSyncInterval: () => {
     if (typeof window === 'undefined') return;
-    setInterval(() => {
+    const runFullSync = () => {
       CloudSync.pullUsers(() => {
         const activeTab = document.querySelector('.tab-content.active');
         if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
         if (activeTab && activeTab.id === 'tab-mine') renderMineTab();
+        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
+        if (typeof renderAdminUsers === 'function' && document.getElementById('sir-sec-users')?.style.display === 'block') {
+          renderAdminUsers();
+        }
       });
-    }, 15000);
-
-    window.addEventListener('focus', () => {
-      CloudSync.pullUsers(() => {
+      CloudSync.pullRecharges(() => {
+        if (typeof filterAdminRecharges === 'function' && document.getElementById('sir-sec-recharges')?.style.display === 'block') {
+          filterAdminRecharges(currentRechargeSubFilter);
+        }
         const activeTab = document.querySelector('.tab-content.active');
-        if (activeTab && activeTab.id === 'tab-team') renderTeamTab();
+        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
       });
-    });
+      CloudSync.pullWithdrawals(() => {
+        if (typeof filterAdminWithdrawals === 'function' && document.getElementById('sir-sec-withdrawals')?.style.display === 'block') {
+          filterAdminWithdrawals(currentWithdrawalSubFilter);
+        }
+        const activeTab = document.querySelector('.tab-content.active');
+        if (activeTab && activeTab.id === 'tab-wallet') renderWalletTab();
+      });
+    };
+
+    // Run every 10 seconds
+    setInterval(runFullSync, 10000);
+    window.addEventListener('focus', runFullSync);
   }
 };
 
@@ -641,10 +999,12 @@ function switchTab(tabName) {
 // Helper: Check if a user is recharged (via balance, totalRecharged, or approved DB recharge)
 function isUserRecharged(u) {
   if (!u) return false;
-  if ((u.totalRecharged || 0) > 0 || (u.balance || 0) > 0) return true;
+  const totDep = Number(u.totalDeposit !== undefined ? u.totalDeposit : (u.totalRecharged || 0));
+  const bal = Number(u.availableCapital !== undefined ? u.availableCapital : (u.balance || 0));
+  if (totDep > 0 || bal > 0) return true;
   try {
     const recharges = DB.getRecharges();
-    return recharges.some(r => r.phone === u.phone && (r.status === 'Complete' || r.status === 'Completed' || r.status === 'Approved'));
+    return recharges.some(r => (r.phone === u.phone || r.userPhone === u.phone) && (r.status === 'Complete' || r.status === 'Completed' || r.status === 'Approved'));
   } catch(e) {
     return false;
   }
@@ -1306,10 +1666,10 @@ function switchWithdrawChannel(channel) {
     if (labelEl) labelEl.innerText = 'Withdrawal Amount (Rs)';
     if (badgeEl) badgeEl.style.display = 'none';
     if (inputEl) {
-      inputEl.placeholder = 'Minimum ₹1,000';
-      inputEl.min = '1000';
+      inputEl.placeholder = 'Minimum ₹300';
+      inputEl.min = '300';
     }
-    if (rule1El) rule1El.innerHTML = '1. Minimum withdrawal amount is <b>Rs 1,000</b>.';
+    if (rule1El) rule1El.innerHTML = '1. Minimum withdrawal amount is <b>Rs 300</b>.';
     updateBankWithdrawalView();
   }
 
@@ -1521,6 +1881,20 @@ function copyUSDTAddress() {
   }
 }
 
+function copyPlatformUpiId() {
+  const upiEl = document.getElementById('recharge-active-upi-id');
+  const upi = upiEl ? upiEl.innerText.trim() : 'arvtrade@fam';
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(upi).then(() => {
+      showToast('Platform UPI ID (' + upi + ') copied to clipboard! ✓');
+    }).catch(() => {
+      showToast('UPI: ' + upi);
+    });
+  } else {
+    showToast('UPI: ' + upi);
+  }
+}
+
 function selectPresetAmount(amount) {
   document.getElementById('recharge-amount-input').value = amount;
   document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
@@ -1549,19 +1923,29 @@ async function handleRechargeSubmit(e) {
     const orderNo = 'USDT-' + Date.now().toString().slice(-8);
     const channelName = currentRechargeChannel === 'BEP20' ? 'USDT (BEP20)' : 'USDT (TRC20)';
 
-    const recharges = DB.getRecharges();
-    recharges.unshift({
+    const newRecharge = {
       id: orderNo,
+      rechargeId: orderNo,
       phone: currentUser ? currentUser.phone : 'Guest',
+      userPhone: currentUser ? currentUser.phone : 'Guest',
       amount: amount,
       channel: channelName,
+      method: channelName,
       gatewayOrderNo: orderNo,
       cashierUrl: '',
       utr: txHash,
       status: 'Pending',
-      date: new Date().toLocaleString()
-    });
+      date: new Date().toLocaleDateString('en-GB'),
+      time: new Date().toLocaleTimeString()
+    };
+
+    const recharges = DB.getRecharges();
+    recharges.unshift(newRecharge);
     DB.setRecharges(recharges);
+
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushRecharge) {
+      await CloudSync.pushRecharge(newRecharge);
+    }
 
     if (currentUser) {
       addTransaction(currentUser.phone, `${channelName} Recharge (Pending)`, amount, 'CREDIT');
@@ -1580,75 +1964,53 @@ async function handleRechargeSubmit(e) {
     return;
   }
   const upiUtrInput = document.getElementById('recharge-upi-utr-input');
-  const upiUtr = upiUtrInput ? upiUtrInput.value.trim() : '';
+  let upiUtr = upiUtrInput ? upiUtrInput.value.trim() : '';
 
-  // If user entered a UTR, submit immediately for Admin Manual Approval
-  if (upiUtr && upiUtr.length >= 6) {
-    const orderNo = 'UPI-' + Date.now().toString().slice(-8);
-    const recharges = DB.getRecharges();
-    recharges.unshift({
-      id: orderNo,
-      phone: currentUser ? currentUser.phone : 'Guest',
-      amount: amount,
-      channel: 'SilkPay-UPI',
-      gatewayOrderNo: orderNo,
-      cashierUrl: '',
-      utr: upiUtr,
-      status: 'Pending',
-      date: new Date().toLocaleString()
-    });
-    DB.setRecharges(recharges);
-
-    if (currentUser) {
-      addTransaction(currentUser.phone, 'SilkPay-UPI Recharge (Pending)', amount, 'CREDIT');
+  // If user hasn't entered a UTR, ask if they want to submit as pending payment
+  if (!upiUtr || upiUtr.length < 6) {
+    const proceed = confirm(
+      `Please pay ₹${amount} to platform UPI ID: arvtrade@fam (ARV Exchange).\n\nHave you completed the payment and want to submit this deposit request for Admin verification?`
+    );
+    if (!proceed) {
+      if (upiUtrInput) upiUtrInput.focus();
+      return;
     }
-
-    showToast('UPI Deposit request submitted! Pending admin approval.');
-    if (upiUtrInput) upiUtrInput.value = '';
-    closeModal('modal-recharge');
-    renderWalletTab();
-    return;
+    upiUtr = 'UPI-' + Date.now().toString().slice(-8);
   }
 
-  // Attempt SilkPay Gateway connection
-  const submitBtn = (e && e.target && e.target.querySelector) 
-    ? e.target.querySelector('button[type="submit"]') 
-    : document.querySelector('#modal-recharge button[type="submit"]');
-  const originalBtnText = submitBtn ? submitBtn.innerText : 'Recharge';
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.innerText = 'Connecting to Gateway...';
+  const orderNo = 'UPI-' + Date.now().toString().slice(-8);
+  const newRecharge = {
+    id: orderNo,
+    rechargeId: orderNo,
+    phone: currentUser ? currentUser.phone : 'Guest',
+    userPhone: currentUser ? currentUser.phone : 'Guest',
+    amount: amount,
+    channel: 'SilkPay-UPI',
+    method: 'SilkPay-UPI',
+    gatewayOrderNo: orderNo,
+    cashierUrl: '',
+    utr: upiUtr,
+    status: 'Pending',
+    date: new Date().toLocaleDateString('en-GB'),
+    time: new Date().toLocaleTimeString()
+  };
+
+  const recharges = DB.getRecharges();
+  recharges.unshift(newRecharge);
+  DB.setRecharges(recharges);
+
+  if (typeof CloudSync !== 'undefined' && CloudSync.pushRecharge) {
+    await CloudSync.pushRecharge(newRecharge);
   }
 
-  const orderRes = await createSilkPayOrder(amount);
-
-  if (submitBtn) {
-    submitBtn.disabled = false;
-    submitBtn.innerText = originalBtnText;
+  if (currentUser) {
+    addTransaction(currentUser.phone, 'SilkPay-UPI Recharge (Pending)', amount, 'CREDIT');
   }
 
-  if (orderRes && orderRes.cashierUrl) {
-    // Save Order to Local Storage DB
-    const recharges = DB.getRecharges();
-    recharges.unshift({
-      id: orderRes.merchantOrderNo,
-      phone: currentUser ? currentUser.phone : '9876543210',
-      amount: amount,
-      channel: 'SilkPay Live Gateway',
-      gatewayOrderNo: orderRes.gatewayOrderNo || orderRes.merchantOrderNo,
-      cashierUrl: orderRes.cashierUrl,
-      utr: 'SilkPay Gateway',
-      status: 'Pending',
-      date: new Date().toLocaleString()
-    });
-    DB.setRecharges(recharges);
-
-    showToast('Redirecting directly to SilkPay Gateway checkout...');
-    window.location.href = orderRes.cashierUrl;
-  } else {
-    showToast('Gateway Connection Error. Please try again.');
-    alert('Payment Gateway Error: Unable to open SilkPay cashier page. Please try again or check your internet connection.');
-  }
+  showToast('UPI Deposit request submitted! Pending admin approval.');
+  if (upiUtrInput) upiUtrInput.value = '';
+  closeModal('modal-recharge');
+  renderWalletTab();
 }
 
 function handleWithdrawalSubmit(e) {
@@ -1668,8 +2030,8 @@ function handleWithdrawalSubmit(e) {
       return;
     }
   } else {
-    if (!amount || amount < 1000) {
-      alert('Minimum bank withdrawal amount is ₹1,000!');
+    if (!amount || amount < 300) {
+      alert('Minimum bank withdrawal amount is ₹300!');
       return;
     }
   }
@@ -1702,12 +2064,15 @@ function handleWithdrawalSubmit(e) {
     wReq = {
       id: 'W' + Date.now(),
       phone: currentUser.phone,
+      userPhone: currentUser.phone,
       channel: 'USDT (BEP20)',
       network: 'BEP20 (USDT)',
-      address: bep20Address,
+      usdtAddress: bep20Address,
       amount: amount,
       tax: tax,
+      taxDeduction: tax,
       netAmount: netAmount,
+      netReceived: netAmount,
       status: 'Pending',
       date: new Date().toLocaleString()
     };
@@ -1725,11 +2090,20 @@ function handleWithdrawalSubmit(e) {
     wReq = {
       id: 'W' + Date.now(),
       phone: currentUser.phone,
+      userPhone: currentUser.phone,
       channel: 'Bank Transfer',
-      bank: currentUser.bankCard,
+      bankCard: currentUser.bankCard,
+      bankDetails: {
+        accountHolder: currentUser.bankCard.name || '',
+        accountNumber: currentUser.bankCard.bankAcc || '',
+        ifscCode: currentUser.bankCard.ifsc || '',
+        bankName: 'Bank'
+      },
       amount: amount,
       tax: tax,
+      taxDeduction: tax,
       netAmount: netAmount,
+      netReceived: netAmount,
       status: 'Pending',
       date: new Date().toLocaleString()
     };
@@ -1745,11 +2119,19 @@ function handleWithdrawalSubmit(e) {
 
   if (confirm(confirmMsg)) {
     currentUser.balance -= amount;
+    currentUser.availableCapital = currentUser.balance;
     saveUser(currentUser);
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(currentUser);
+    }
 
     const withdrawals = DB.getWithdrawals();
     withdrawals.unshift(wReq);
     DB.setWithdrawals(withdrawals);
+
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushWithdrawal) {
+      CloudSync.pushWithdrawal(wReq);
+    }
 
     addTransaction(currentUser.phone, `Withdrawal Request (${channelName})`, -amount, 'DEBIT');
 
@@ -1978,55 +2360,69 @@ function switchAdminTab(tab) {
 }
 
 function openAdminPanel() {
-  if (typeof CloudSync !== 'undefined' && CloudSync.pullUsers) {
-    CloudSync.pullUsers(() => {
-      const freshUsers = DB.getUsers();
-      const elUsersNow = document.getElementById('admin-card-users');
-      if (elUsersNow) elUsersNow.innerText = Object.keys(freshUsers).length;
-      if (currentAdminTab === 'users') renderAdminUsersList();
+  const refreshAdminUi = () => {
+    const users = DB.getUsers();
+    const recharges = DB.getRecharges();
+    const withdrawals = DB.getWithdrawals();
+
+    const userKeys = Object.keys(users);
+    const pendingPayouts = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing');
+    const pendingRecharges = recharges.filter(r => r.status === 'Pending');
+
+    let totalVault = 0;
+    userKeys.forEach(k => {
+      const uBal = Number(users[k].availableCapital !== undefined ? users[k].availableCapital : (users[k].balance || 0));
+      totalVault += uBal;
     });
+
+    let totalRechargedSum = 0;
+    recharges.filter(r => r.status === 'Complete' || r.status === 'Completed').forEach(r => {
+      totalRechargedSum += (parseFloat(r.amount) || 0);
+    });
+
+    // Header Sync Time
+    const syncTimeEl = document.getElementById('admin-sync-time');
+    if (syncTimeEl) syncTimeEl.innerText = new Date().toLocaleTimeString();
+
+    // Top Stat Cards
+    const elPayouts = document.getElementById('admin-card-payouts');
+    const elUsers = document.getElementById('admin-card-users');
+    const elVault = document.getElementById('admin-card-vault');
+    const elRecharged = document.getElementById('admin-card-recharged');
+
+    if (elPayouts) elPayouts.innerText = pendingPayouts.length;
+    if (elUsers) elUsers.innerText = userKeys.length;
+    if (elVault) elVault.innerText = `₹${totalVault.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+    if (elRecharged) elRecharged.innerText = `₹${totalRechargedSum.toLocaleString('en-IN')}`;
+
+    // Tab Count Badges
+    const cntWith = document.getElementById('sir-cnt-withdrawals');
+    const cntUsers = document.getElementById('sir-cnt-users');
+    const cntRef = document.getElementById('sir-cnt-referrals');
+    const cntRec = document.getElementById('sir-cnt-recharges');
+
+    if (cntWith) cntWith.innerText = pendingPayouts.length;
+    if (cntUsers) cntUsers.innerText = userKeys.length;
+    if (cntRef) cntRef.innerText = userKeys.filter(k => users[k].referredBy || users[k].invitedBy).length;
+    if (cntRec) cntRec.innerText = pendingRecharges.length > 0 ? `${pendingRecharges.length} New` : recharges.length;
+
+    // Refresh current visible section
+    if (document.getElementById('sir-sec-withdrawals')?.style.display === 'block') {
+      filterAdminWithdrawals(currentWithdrawalSubFilter || 'pending');
+    } else if (document.getElementById('sir-sec-recharges')?.style.display === 'block') {
+      filterAdminRecharges(currentRechargeSubFilter || 'pending');
+    } else if (document.getElementById('sir-sec-users')?.style.display === 'block') {
+      renderAdminUsers();
+    }
+  };
+
+  refreshAdminUi();
+
+  if (typeof CloudSync !== 'undefined') {
+    if (CloudSync.pullUsers) CloudSync.pullUsers(refreshAdminUi);
+    if (CloudSync.pullRecharges) CloudSync.pullRecharges(refreshAdminUi);
+    if (CloudSync.pullWithdrawals) CloudSync.pullWithdrawals(refreshAdminUi);
   }
-  const users = DB.getUsers();
-  const recharges = DB.getRecharges();
-  const withdrawals = DB.getWithdrawals();
-
-  const userKeys = Object.keys(users);
-  const pendingPayouts = withdrawals.filter(w => w.status === 'Pending' || w.status === 'Pending Approval' || w.status === 'Bank processing' || w.status === 'Processing');
-  const pendingRecharges = recharges.filter(r => r.status === 'Pending');
-
-  let totalVault = 0;
-  userKeys.forEach(k => { totalVault += (users[k].balance || 0); });
-
-  let totalRechargedSum = 0;
-  recharges.filter(r => r.status === 'Complete' || r.status === 'Completed').forEach(r => {
-    totalRechargedSum += (parseFloat(r.amount) || 0);
-  });
-
-  // Header Sync Time
-  const syncTimeEl = document.getElementById('admin-sync-time');
-  if (syncTimeEl) syncTimeEl.innerText = new Date().toLocaleTimeString();
-
-  // Top Stat Cards
-  const elPayouts = document.getElementById('admin-card-payouts');
-  const elUsers = document.getElementById('admin-card-users');
-  const elVault = document.getElementById('admin-card-vault');
-  const elRecharged = document.getElementById('admin-card-recharged');
-
-  if (elPayouts) elPayouts.innerText = pendingPayouts.length;
-  if (elUsers) elUsers.innerText = userKeys.length;
-  if (elVault) elVault.innerText = `₹${totalVault.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-  if (elRecharged) elRecharged.innerText = `₹${totalRechargedSum.toLocaleString('en-IN')}`;
-
-  // Tab Count Badges
-  const cntWith = document.getElementById('sir-cnt-withdrawals');
-  const cntUsers = document.getElementById('sir-cnt-users');
-  const cntRef = document.getElementById('sir-cnt-referrals');
-  const cntRec = document.getElementById('sir-cnt-recharges');
-
-  if (cntWith) cntWith.innerText = pendingPayouts.length;
-  if (cntUsers) cntUsers.innerText = userKeys.length;
-  if (cntRef) cntRef.innerText = userKeys.filter(k => users[k].referredBy).length;
-  if (cntRec) cntRec.innerText = recharges.length;
 
   switchAdminTab(currentAdminTab || 'withdrawals');
   openModal('modal-admin');
@@ -2172,12 +2568,26 @@ function renderAdminWithdrawalsCards(list) {
 
 function adminAutoPayout(wId) {
   const withdrawals = DB.getWithdrawals();
-  const w = withdrawals.find(item => item.id === wId);
+  const w = withdrawals.find(item => item.id === wId || item.docId === wId);
   if (!w || w.status === 'Completed' || w.status === 'Complete') return;
 
   if (confirm(`Approve & Auto-Payout ₹${w.amount} for user ${w.phone}?`)) {
     w.status = 'Completed';
     DB.setWithdrawals(withdrawals);
+
+    if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
+      CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Completed');
+    }
+
+    const users = DB.getUsers();
+    if (users[w.phone]) {
+      users[w.phone].totalWithdrawal = (users[w.phone].totalWithdrawal || 0) + w.amount;
+      DB.setUsers(users);
+      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+        CloudSync.pushUser(users[w.phone]);
+      }
+    }
+
     addTransaction(w.phone, 'Withdrawal Approved & Paid', -w.amount, 'DEBIT');
     showToast(`Withdrawal ₹${w.amount} approved & paid successfully!`);
     openAdminPanel();
@@ -2186,18 +2596,26 @@ function adminAutoPayout(wId) {
 
 function adminRejectWithdrawal(wId) {
   const withdrawals = DB.getWithdrawals();
-  const w = withdrawals.find(item => item.id === wId);
+  const w = withdrawals.find(item => item.id === wId || item.docId === wId);
   if (!w || w.status === 'Rejected') return;
 
   if (confirm(`Reject withdrawal ₹${w.amount} and refund balance to user ${w.phone}?`)) {
     w.status = 'Rejected';
     DB.setWithdrawals(withdrawals);
 
+    if (typeof CloudSync !== 'undefined' && CloudSync.updateWithdrawalStatus) {
+      CloudSync.updateWithdrawalStatus(w.docId || w.id, 'Rejected');
+    }
+
     const users = DB.getUsers();
     if (users[w.phone]) {
-      users[w.phone].balance += w.amount;
+      users[w.phone].balance = (users[w.phone].balance || 0) + w.amount;
+      users[w.phone].availableCapital = users[w.phone].balance;
       DB.setUsers(users);
       addTransaction(w.phone, 'Withdrawal Rejected Refund', w.amount, 'CREDIT');
+      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+        CloudSync.pushUser(users[w.phone]);
+      }
     }
 
     showToast('Withdrawal rejected & balance refunded to user.');
@@ -2440,10 +2858,13 @@ function saveUserManageChanges(e) {
 
   u.password = newPass || u.password;
   u.balance = newBal;
+  u.availableCapital = newBal;
   u.totalIncome = newInc;
   u.totalRecharged = newRech;
+  u.totalDeposit = newRech;
   u.vipLevel = newVip;
   u.referredBy = newRef;
+  u.invitedBy = newRef;
 
   if (bankName || bankAcc || bankIfsc) {
     u.bankCard = {
@@ -2455,6 +2876,10 @@ function saveUserManageChanges(e) {
   }
 
   DB.setUsers(users);
+
+  if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+    CloudSync.pushUser(u);
+  }
 
   // Log transaction if balance changed
   const balDiff = newBal - oldBal;
@@ -2654,22 +3079,31 @@ function renderAdminRechargesCards(list) {
 
 function adminApproveRecharge(rechargeId) {
   const recharges = DB.getRecharges();
-  const req = recharges.find(r => r.id === rechargeId);
-  if (!req || req.status !== 'Pending') return;
+  const req = recharges.find(r => r.id === rechargeId || r.docId === rechargeId);
+  if (!req || (req.status !== 'Pending' && req.status !== 'pending')) return;
 
-  req.status = 'Complete';
+  req.status = 'Completed';
   DB.setRecharges(recharges);
 
+  // Sync approval to Firestore recharges collection
+  if (typeof CloudSync !== 'undefined' && CloudSync.updateRechargeStatus) {
+    CloudSync.updateRechargeStatus(req.docId || req.id, 'Completed');
+  }
+
   const users = DB.getUsers();
-  const user = users[req.phone];
+  const phone = req.phone || req.userPhone;
+  const user = users[phone];
   if (user) {
     user.balance = (user.balance || 0) + req.amount;
+    user.availableCapital = user.balance;
     user.totalRecharged = (user.totalRecharged || 0) + req.amount;
+    user.totalDeposit = user.totalRecharged;
 
     let inviter = null;
-    if (user.referredBy) {
-      if (users[user.referredBy]) {
-        inviter = users[user.referredBy];
+    const refTarget = user.referredBy || user.invitedBy;
+    if (refTarget) {
+      if (users[refTarget]) {
+        inviter = users[refTarget];
       } else {
         for (let p in users) {
           if (isReferredBy(user, users[p])) {
@@ -2683,13 +3117,21 @@ function adminApproveRecharge(rechargeId) {
     if (inviter) {
       const comm = req.amount * 0.10;
       inviter.balance = (inviter.balance || 0) + comm;
+      inviter.availableCapital = inviter.balance;
       inviter.totalIncome = (inviter.totalIncome || 0) + comm;
+      inviter.referralCommissions = (inviter.referralCommissions || 0) + comm;
 
       addTransaction(inviter.phone, `10% Referral Comm from ${user.phone}`, comm, 'CREDIT');
+      if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+        CloudSync.pushUser(inviter);
+      }
     }
 
     DB.setUsers(users);
     addTransaction(user.phone, 'Recharge Approval', req.amount, 'CREDIT');
+    if (typeof CloudSync !== 'undefined' && CloudSync.pushUser) {
+      CloudSync.pushUser(user);
+    }
   }
 
   showToast(`Recharge ₹${req.amount} Approved & Credited!`);
@@ -2698,11 +3140,16 @@ function adminApproveRecharge(rechargeId) {
 
 function adminRejectRecharge(rechargeId) {
   const recharges = DB.getRecharges();
-  const req = recharges.find(r => r.id === rechargeId);
+  const req = recharges.find(r => r.id === rechargeId || r.docId === rechargeId);
   if (!req) return;
 
   req.status = 'Rejected';
   DB.setRecharges(recharges);
+
+  if (typeof CloudSync !== 'undefined' && CloudSync.updateRechargeStatus) {
+    CloudSync.updateRechargeStatus(req.docId || req.id, 'Rejected');
+  }
+
   showToast('Recharge request rejected.');
   openAdminPanel();
 }
