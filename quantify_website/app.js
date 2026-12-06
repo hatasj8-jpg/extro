@@ -396,6 +396,18 @@ function switchTab(tabName) {
   if (tabName === 'mine') renderMineTab();
 }
 
+// Helper: Check if a user is recharged (via balance, totalRecharged, or approved DB recharge)
+function isUserRecharged(u) {
+  if (!u) return false;
+  if ((u.totalRecharged || 0) > 0 || (u.balance || 0) > 0) return true;
+  try {
+    const recharges = DB.getRecharges();
+    return recharges.some(r => r.phone === u.phone && (r.status === 'Complete' || r.status === 'Completed' || r.status === 'Approved'));
+  } catch(e) {
+    return false;
+  }
+}
+
 // Helper: Check if a user was referred by targetUser (by phone, inviteCode, or uid)
 function isReferredBy(user, targetUser) {
   if (!user || !user.referredBy || !targetUser) return false;
@@ -404,7 +416,7 @@ function isReferredBy(user, targetUser) {
   if (!ref) return false;
 
   const targetPhone = String(targetUser.phone || '').trim().toLowerCase();
-  const targetInvite = String(targetUser.inviteCode || '').trim().toLowerCase();
+  const targetInvite = String(getUserInviteCode(targetUser) || '').trim().toLowerCase();
   const targetUid = String(targetUser.uid || '').trim().toLowerCase();
 
   if (targetInvite && ref === targetInvite) return true;
@@ -732,9 +744,9 @@ function renderTeamTab() {
   });
 
   // Calculate recharged users count per level
-  const l1Recharged = teamL1.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
-  const l2Recharged = teamL2.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
-  const l3Recharged = teamL3.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l1Recharged = teamL1.filter(u => isUserRecharged(u)).length;
+  const l2Recharged = teamL2.filter(u => isUserRecharged(u)).length;
+  const l3Recharged = teamL3.filter(u => isUserRecharged(u)).length;
 
   const elL1 = document.getElementById('team-count-l1');
   const elL2 = document.getElementById('team-count-l2');
@@ -1970,75 +1982,196 @@ function renderAdminUsers() {
   }
 }
 
+let editingUserPhone = null;
+
 function showUserBreakdown(phone) {
   const users = DB.getUsers();
   const u = users[phone];
-  if (!u) return;
-
-  const txs = DB.getTransactions().filter(t => t.phone === phone);
-  let txSummary = txs.map(t => `${t.date}: ${t.type} (${t.amount >= 0 ? '+' : ''}${t.amount} Rs)`).join('\n');
-  if (!txSummary) txSummary = 'No recent transactions.';
-
-  alert(`USER AUDIT BREAKDOWN FOR ${phone}:\n\n` +
-        `Phone: ${phone}\n` +
-        `UID: ${u.uid || 'N/A'}\n` +
-        `VIP Level: VIP ${u.vipLevel || 0}\n` +
-        `Vault Balance: ₹${(u.balance || 0).toFixed(2)}\n` +
-        `Total Income: ₹${(u.totalIncome || 0).toFixed(2)}\n` +
-        `Total Recharged: ₹${(u.totalRecharged || 0)}\n` +
-        `Invited By: ${u.referredBy || 'Direct'}\n` +
-        `Password: ${u.password || '******'}\n\n` +
-        `RECENT TRANSACTIONS:\n${txSummary}`);
-}
-
-function quickAdjustBalance(phone) {
-  const amountStr = prompt(`Enter balance adjustment amount for user ${phone} (+ for add, - for subtract):`);
-  const amount = parseFloat(amountStr);
-  if (isNaN(amount) || amount === 0) return;
-
-  const users = DB.getUsers();
-  if (users[phone]) {
-    users[phone].balance = Math.max(0, (users[phone].balance || 0) + amount);
-    DB.setUsers(users);
-    addTransaction(phone, 'Admin Manual Adjustment', amount, amount > 0 ? 'CREDIT' : 'DEBIT');
-    showToast(`Updated balance for ${phone}`);
-    openAdminPanel();
-  }
-}
-
-function adminAdjustUserBalance() {
-  const phone = prompt('Enter User Phone Number:');
-  const users = DB.getUsers();
-  if (!phone || !users[phone]) {
+  if (!u) {
     alert('User not found!');
     return;
   }
 
-  const action = prompt('Enter Action:\n1 = Add Balance/Bonus\n2 = Remove Balance/Bonus\n3 = Add Salary');
-  const amount = parseFloat(prompt('Enter Amount in ₹:'));
+  editingUserPhone = phone;
 
-  if (isNaN(amount) || amount <= 0) {
-    alert('Invalid amount');
+  const cardEl = document.getElementById('admin-breakdown-card');
+  const txListEl = document.getElementById('admin-breakdown-tx-list');
+
+  if (cardEl) {
+    cardEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <b style="font-size:16px; color:#ffffff;">${phone}</b>
+          <span style="background:#0284c7; color:#fff; font-size:10px; font-weight:900; padding:2px 6px; border-radius:4px; margin-left:6px;">VIP ${u.vipLevel || 0}</span>
+          <div style="font-size:11px; color:#64748b; margin-top:4px;">
+            UID: <b style="color:#38bdf8;">${u.uid || 'N/A'}</b> &nbsp;•&nbsp; 
+            Invite Code: <b style="color:#f5a623;">${getUserInviteCode(u)}</b> &nbsp;•&nbsp; 
+            Invited By: <b style="color:#cbd5e1;">${u.referredBy || 'Direct'}</b> &nbsp;•&nbsp; 
+            Password: <b style="color:#f5a623;">${u.password || '******'}</b>
+          </div>
+        </div>
+        <div style="display:flex; gap:16px;">
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Vault Balance</div>
+            <div style="font-size:16px; font-weight:900; color:#10b981;">₹${(u.balance || 0).toFixed(2)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">Total Recharged</div>
+            <div style="font-size:16px; font-weight:900; color:#f5a623;">₹${(u.totalRecharged || 0)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (txListEl) {
+    const txs = DB.getTransactions().filter(t => t.phone === phone);
+    if (txs.length === 0) {
+      txListEl.innerHTML = `<div style="text-align:center; padding:20px; color:#64748b;">No recent transactions for ${phone}.</div>`;
+    } else {
+      txListEl.innerHTML = '';
+      txs.forEach(t => {
+        const isCredit = t.amount >= 0 || (t.type && t.type.toLowerCase().includes('credit'));
+        txListEl.innerHTML += `
+          <div style="background:#0d1829; border:1px solid #1e293b; border-radius:8px; padding:8px 12px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+            <div>
+              <b style="color:#ffffff;">${t.type || 'Transaction'}</b>
+              <div style="font-size:10px; color:#64748b; margin-top:2px;">${t.date}</div>
+            </div>
+            <div style="font-weight:900; color:${isCredit ? '#10b981' : '#ef4444'}; font-size:13px;">
+              ${isCredit ? '+' : ''}${parseFloat(t.amount || 0).toFixed(2)} Rs
+            </div>
+          </div>
+        `;
+      });
+    }
+  }
+
+  openModal('modal-admin-user-breakdown');
+}
+
+function quickAdjustBalance(phone) {
+  openUserManageModal(phone);
+}
+
+function adminAdjustUserBalance() {
+  const query = prompt('Enter User Phone Number, UID, or Invite Code to Manage:');
+  if (!query) return;
+  const users = DB.getUsers();
+  let targetPhone = null;
+  const qClean = query.trim().toLowerCase();
+  for (let p in users) {
+    const u = users[p];
+    if (
+      p.toLowerCase() === qClean || 
+      (u.phone && u.phone.toLowerCase() === qClean) || 
+      (u.uid && String(u.uid).toLowerCase() === qClean) || 
+      (u.inviteCode && String(u.inviteCode).toLowerCase() === qClean)
+    ) {
+      targetPhone = u.phone || p;
+      break;
+    }
+  }
+  if (!targetPhone) {
+    alert('User not found!');
+    return;
+  }
+  openUserManageModal(targetPhone);
+}
+
+function openUserManageModal(phone) {
+  const users = DB.getUsers();
+  const u = users[phone];
+  if (!u) {
+    alert('User not found!');
     return;
   }
 
-  if (action === '1') {
-    users[phone].balance += amount;
-    addTransaction(phone, 'Admin Bonus/Credit', amount, 'CREDIT');
-    showToast(`Added ₹${amount} to ${phone}`);
-  } else if (action === '2') {
-    users[phone].balance = Math.max(0, users[phone].balance - amount);
-    addTransaction(phone, 'Admin Debit', -amount, 'DEBIT');
-    showToast(`Removed ₹${amount} from ${phone}`);
-  } else if (action === '3') {
-    users[phone].balance += amount;
-    users[phone].totalIncome += amount;
-    addTransaction(phone, 'Admin Salary Credit', amount, 'CREDIT');
-    showToast(`Added Salary ₹${amount} to ${phone}`);
+  editingUserPhone = phone;
+
+  const phoneEl = document.getElementById('manage-user-phone-display');
+  const passEl = document.getElementById('manage-user-pass');
+  const balEl = document.getElementById('manage-user-balance');
+  const incEl = document.getElementById('manage-user-totalincome');
+  const rechEl = document.getElementById('manage-user-totalrecharged');
+  const vipEl = document.getElementById('manage-user-viplevel');
+  const refEl = document.getElementById('manage-user-referredby');
+  const bankNameEl = document.getElementById('manage-user-bank-name');
+  const bankAccEl = document.getElementById('manage-user-bank-acc');
+  const bankIfscEl = document.getElementById('manage-user-bank-ifsc');
+
+  if (phoneEl) phoneEl.innerText = `${u.phone} (UID: ${u.uid || 'N/A'})`;
+  if (passEl) passEl.value = u.password || '';
+  if (balEl) balEl.value = u.balance || 0;
+  if (incEl) incEl.value = u.totalIncome || 0;
+  if (rechEl) rechEl.value = u.totalRecharged || 0;
+  if (vipEl) vipEl.value = u.vipLevel || 0;
+  if (refEl) refEl.value = u.referredBy || '';
+
+  const bank = u.bankCard || {};
+  if (bankNameEl) bankNameEl.value = bank.name || '';
+  if (bankAccEl) bankAccEl.value = bank.bankAcc || '';
+  if (bankIfscEl) bankIfscEl.value = bank.ifsc || '';
+
+  openModal('modal-admin-user-manage');
+}
+
+function addQuickBalanceToManage(delta, label) {
+  const balEl = document.getElementById('manage-user-balance');
+  if (!balEl) return;
+  const currentVal = parseFloat(balEl.value) || 0;
+  balEl.value = Math.max(0, currentVal + delta);
+  showToast(`${delta >= 0 ? 'Added' : 'Subtracted'} ₹${Math.abs(delta)} (${label || 'Quick Change'})`);
+}
+
+function saveUserManageChanges(e) {
+  if (e) e.preventDefault();
+  if (!editingUserPhone) return;
+
+  const users = DB.getUsers();
+  const u = users[editingUserPhone];
+  if (!u) return;
+
+  const oldBal = u.balance || 0;
+
+  const newPass = document.getElementById('manage-user-pass')?.value.trim();
+  const newBal = parseFloat(document.getElementById('manage-user-balance')?.value) || 0;
+  const newInc = parseFloat(document.getElementById('manage-user-totalincome')?.value) || 0;
+  const newRech = parseFloat(document.getElementById('manage-user-totalrecharged')?.value) || 0;
+  const newVip = parseInt(document.getElementById('manage-user-viplevel')?.value) || 0;
+  const newRef = document.getElementById('manage-user-referredby')?.value.trim();
+
+  const bankName = document.getElementById('manage-user-bank-name')?.value.trim();
+  const bankAcc = document.getElementById('manage-user-bank-acc')?.value.trim();
+  const bankIfsc = document.getElementById('manage-user-bank-ifsc')?.value.trim();
+
+  u.password = newPass || u.password;
+  u.balance = newBal;
+  u.totalIncome = newInc;
+  u.totalRecharged = newRech;
+  u.vipLevel = newVip;
+  u.referredBy = newRef;
+
+  if (bankName || bankAcc || bankIfsc) {
+    u.bankCard = {
+      name: bankName || '',
+      bankAcc: bankAcc || '',
+      ifsc: bankIfsc || '',
+      bankName: 'Bank Account'
+    };
   }
 
   DB.setUsers(users);
-  openAdminPanel();
+
+  // Log transaction if balance changed
+  const balDiff = newBal - oldBal;
+  if (Math.abs(balDiff) > 0.01) {
+    addTransaction(u.phone, `Admin Manual Update (${balDiff > 0 ? 'Credit' : 'Debit'})`, balDiff, balDiff > 0 ? 'CREDIT' : 'DEBIT');
+  }
+
+  showToast(`Successfully updated account details for ${u.phone}! ✓`);
+  closeModal('modal-admin-user-manage');
+  if (typeof openAdminPanel === 'function') openAdminPanel();
 }
 
 function renderAdminReferrals() {
@@ -2469,9 +2602,9 @@ function renderUserTeamModalData(targetUser) {
   const l2 = currentCheckTeamData.l2;
   const l3 = currentCheckTeamData.l3;
 
-  const l1Recharged = l1.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
-  const l2Recharged = l2.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
-  const l3Recharged = l3.filter(u => (u.totalRecharged || 0) > 0 || (u.balance || 0) > 0).length;
+  const l1Recharged = l1.filter(u => isUserRecharged(u)).length;
+  const l2Recharged = l2.filter(u => isUserRecharged(u)).length;
+  const l3Recharged = l3.filter(u => isUserRecharged(u)).length;
 
   let l1DepositSum = 0; l1.forEach(u => l1DepositSum += (u.totalRecharged || 0));
   let l2DepositSum = 0; l2.forEach(u => l2DepositSum += (u.totalRecharged || 0));
